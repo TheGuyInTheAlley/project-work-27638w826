@@ -1,0 +1,1670 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ENNISCORTHY — 3D First-Person Town Sim</title>
+<style>
+  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #0c1017; font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #f3f5f8; touch-action: none; }
+  canvas { display: block; }
+
+  #hud { position: fixed; inset: 0; pointer-events: none; z-index: 10; }
+  .panel { background: rgba(13, 17, 24, 0.84); border: 1px solid rgba(255,255,255,0.14); backdrop-filter: blur(8px); border-radius: 10px; }
+
+  #top-left { position: fixed; top: 12px; left: 12px; padding: 10px 12px; width: 268px; }
+  #zone-badge { font-size: 10px; letter-spacing: 1.1px; text-transform: uppercase; font-weight: 700; padding: 3px 8px; border-radius: 999px; display: inline-block; margin-bottom: 4px; }
+  #arc-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; display: inline-block; margin-left: 4px; background: #334155; color: #e2e8f0; }
+  #arc-badge.criminal { background: #7f1d1d; color: #fca5a5; border: 1px solid #ef444488; }
+  #heat-badge { font-size: 10px; font-weight: 700; padding: 2px 7px; border-radius: 999px; display: inline-block; margin-left: 4px; background: #1e293b; color: #93c5fd; }
+  #heat-badge.hot { background: #9a3412; color: #fed7aa; border: 1px solid #fb923c88; }
+  .safe { background: #16a34a33; color: #4ade80; border: 1px solid #22c55e66; }
+  .low { background: #0284c733; color: #38bdf8; border: 1px solid #0ea5e966; }
+  .med { background: #d9770633; color: #fbbf24; border: 1px solid #f59e0b66; }
+  .high { background: #dc262633; color: #f87171; border: 1px solid #ef444466; }
+
+  .bar-row { display: flex; align-items: center; gap: 6px; margin: 4px 0; font-size: 11px; }
+  .bar-label { width: 48px; color: #cbd5e1; }
+  .bar-track { flex: 1; height: 8px; background: rgba(255,255,255,0.09); border-radius: 999px; overflow: hidden; }
+  .bar-fill { height: 100%; width: 100%; transition: width 0.12s linear; }
+  .hp { background: linear-gradient(90deg, #dc2626, #f87171); }
+  .hg { background: linear-gradient(90deg, #d97706, #fbbf24); }
+  .th { background: linear-gradient(90deg, #0284c7, #38bdf8); }
+  .sl { background: linear-gradient(90deg, #7c3aed, #c084fc); }
+
+  #top-right { position: fixed; top: 12px; right: 12px; padding: 10px 14px; text-align: right; min-width: 238px; }
+  #clock { font-size: 18px; font-weight: 800; }
+  #date-line { font-size: 11px; color: #94a3b8; }
+  .money-line { font-size: 12px; margin-top: 6px; line-height: 1.45; }
+  .cash { color: #4ade80; font-weight: 700; }
+  .bank { color: #38bdf8; font-weight: 700; }
+  .tax { color: #fbbf24; font-weight: 700; }
+
+  #compass { position: fixed; top: 12px; left: 50%; transform: translateX(-50%); padding: 5px 14px; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: #e2e8f0; }
+  #pad-badge { position: fixed; top: 44px; left: 50%; transform: translateX(-50%); padding: 3px 10px; font-size: 10px; font-weight: 700; letter-spacing: 0.6px; color: #86efac; display: none; }
+
+  #boss-hud { position: fixed; top: 68px; left: 50%; transform: translateX(-50%); width: min(540px, 84vw); padding: 10px 16px; display: none; z-index: 12; border-color: rgba(244, 114, 182, 0.55); background: rgba(15, 10, 24, 0.9); }
+  .boss-top { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 6px; font-weight: 800; letter-spacing: 1px; }
+  #boss-name { color: #f472b6; font-size: 14px; text-transform: uppercase; }
+  #boss-phase { color: #fde047; font-size: 11px; }
+  #boss-track { width: 100%; height: 14px; background: rgba(255,255,255,0.12); border-radius: 999px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+  #boss-hp-fill { height: 100%; width: 100%; background: linear-gradient(90deg, #ec4899, #facc15); transition: width 0.12s linear; }
+
+  #crosshair { position: fixed; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border: 2px solid rgba(255,255,255,0.85); border-radius: 50%; box-shadow: 0 0 6px rgba(0,0,0,0.8); }
+  #prompt { position: fixed; bottom: 162px; left: 50%; transform: translateX(-50%); padding: 7px 16px; border-radius: 999px; font-size: 13px; font-weight: 700; display: none; border: 1px solid rgba(250,204,21,0.65); background: rgba(15,23,42,0.92); color: #fef08a; pointer-events: auto; cursor: pointer; z-index: 22; }
+  #speech-bubble { position: fixed; top: 24%; left: 50%; transform: translateX(-50%); padding: 8px 16px; border-radius: 12px; font-size: 13px; font-weight: 600; display: none; background: rgba(248,250,252,0.95); color: #0f172a; border: 2px solid #0f172a; max-width: 440px; text-align: center; }
+
+  #toasts { position: fixed; top: 156px; right: 12px; display: flex; flex-direction: column; gap: 5px; width: 285px; }
+  .toast { padding: 7px 11px; border-radius: 8px; font-size: 11px; background: rgba(15,23,42,0.92); border-left: 3px solid #facc15; }
+
+  #bottom-left { position: fixed; bottom: 12px; left: 12px; padding: 8px 12px; font-size: 11px; color: #cbd5e1; max-width: 460px; }
+  #bottom-left kbd { background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.2); border-radius: 4px; padding: 1px 4px; font-size: 10px; color: #fff; }
+
+  #inv-bar { position: fixed; bottom: 12px; right: 12px; padding: 8px 10px; display: flex; gap: 6px; align-items: center; pointer-events: auto; z-index: 24; }
+  .slot { width: 54px; height: 54px; border-radius: 10px; border: 1.5px solid rgba(255,255,255,0.22); background: rgba(15,23,42,0.85); display: flex; flex-direction: column; align-items: center; justify-content: center; font-size: 9px; text-align: center; padding: 2px; position: relative; cursor: pointer; }
+  .slot.active { border-color: #facc15; box-shadow: 0 0 0 1px #facc15; }
+  .slot .count { position: absolute; top: 2px; right: 4px; font-size: 9px; color: #facc15; font-weight: 700; }
+  .slot .eq { position: absolute; bottom: 2px; left: 3px; font-size: 8px; color: #4ade80; font-weight: 700; }
+  #bag-btn { height: 54px; padding: 0 12px; border-radius: 10px; border: 1.5px solid rgba(250,204,21,0.55); background: rgba(250,204,21,0.18); color: #fef08a; font-size: 11px; font-weight: 800; cursor: pointer; }
+
+  #fp-hand { position: fixed; right: 14%; bottom: -40px; width: 170px; height: 220px; pointer-events: none; z-index: 9; transition: transform 0.08s ease; transform-origin: 70% 90%; }
+  .hand-sleeve { width: 96px; height: 150px; background: #6b3e26; border: 3px solid #2b180e; border-radius: 16px 16px 0 0; position: absolute; bottom: 0; right: 16px; }
+  .hand-sleeve.puffer { background: #1e3a8a; border-color: #0f172a; }
+  .hand-glove { width: 76px; height: 56px; background: #e6b89c; border: 3px solid #2b180e; border-radius: 14px; position: absolute; bottom: 128px; right: 26px; }
+  .hand-mask { display: none; width: 82px; height: 62px; background: #111317; border-radius: 14px; position: absolute; bottom: 126px; right: 23px; }
+  .hand-knife { display: none; width: 18px; height: 92px; background: linear-gradient(90deg,#e2e8f0,#94a3b8); border: 2px solid #1e293b; position: absolute; bottom: 166px; right: 54px; transform: rotate(-18deg); clip-path: polygon(0 100%, 40% 0, 100% 25%, 100% 100%); }
+  .anim-punch { transform: translate(-75px,-85px) rotate(-26deg) scale(1.12) !important; }
+  .anim-kick { transform: translate(-30px,-45px) rotate(16deg) scale(1.25) !important; }
+  .anim-shove { transform: translate(-95px,-60px) scale(1.28) !important; }
+  .anim-stab { transform: translate(-85px,-115px) rotate(-42deg) scale(1.18) !important; }
+
+  #toggle-mobile-btn { position: fixed; top: 158px; left: 12px; z-index: 24; pointer-events: auto; padding: 6px 10px; font-size: 11px; }
+  #mobile-top-controls { position: fixed; top: 158px; left: 12px; display: none; gap: 10px; pointer-events: auto; z-index: 25; }
+  .m-circle-top { width: 52px; height: 52px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.65); background: rgba(15,23,42,0.82); color: #f8fafc; font-size: 10px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; }
+
+  #mobile-controls { position: fixed; inset: 0; pointer-events: none; z-index: 16; display: none; }
+  #joy-zone { position: fixed; left: 26px; bottom: 48px; width: 132px; height: 132px; border-radius: 50%; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.52); pointer-events: auto; z-index: 24; }
+  #joy-ring { position: absolute; inset: 26px; border-radius: 50%; border: 1.5px solid rgba(255,255,255,0.32); pointer-events: none; }
+  #joy-knob { width: 54px; height: 54px; border-radius: 50%; background: rgba(250,204,21,0.68); border: 2px solid #fef08a; position: absolute; left: 37px; top: 37px; }
+  #action-pad { position: fixed; right: 18px; bottom: 84px; display: grid; grid-template-columns: repeat(3, 56px); grid-template-rows: repeat(2, 56px); gap: 8px; pointer-events: auto; z-index: 24; }
+  .m-btn { width: 56px; height: 56px; border-radius: 50%; border: 2px solid rgba(255,255,255,0.55); background: rgba(15,23,42,0.86); color: #fff; font-size: 9px; font-weight: 800; cursor: pointer; display: flex; align-items: center; justify-content: center; text-align: center; }
+  .m-btn.act { background: rgba(220,38,38,0.88); }
+  .m-btn.use { background: rgba(22,163,74,0.88); }
+  .m-btn.warn { background: rgba(217,119,6,0.88); }
+
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(4,7,13,0.82); backdrop-filter: blur(5px); display: none; align-items: center; justify-content: center; z-index: 35; pointer-events: auto; }
+  .modal { width: min(820px, 95vw); max-height: 88vh; overflow: auto; padding: 20px; border-radius: 14px; background: #111827; border: 1px solid rgba(255,255,255,0.18); }
+  .bag-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)); gap: 8px; margin-top: 10px; }
+  .bag-slot { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.14); border-radius: 10px; padding: 8px; min-height: 92px; display: flex; flex-direction: column; justify-content: space-between; cursor: pointer; position: relative; }
+  .bag-slot.selected, .card.pad-focus, .btn.pad-focus, .tab-btn.pad-focus { border-color: #facc15; box-shadow: 0 0 0 2px #facc15; background: rgba(250,204,21,0.14); }
+  .bag-slot .qty { position: absolute; top: 6px; right: 8px; font-size: 11px; font-weight: 800; color: #facc15; }
+  .bag-inspector { margin-top: 12px; padding: 12px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.12); display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+  .grid-2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 10px; }
+  .card { background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.12); border-radius: 10px; padding: 11px; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+  .btn { background: #2563eb; color: #fff; border: none; border-radius: 7px; padding: 7px 12px; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .btn.warn { background: #d97706; }
+  .btn.danger { background: #dc2626; }
+  .btn.ghost { background: rgba(255,255,255,0.12); }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .order-ticket { background: #fef9c3; color: #1e293b; border-radius: 8px; padding: 11px; margin-bottom: 12px; font-weight: 700; }
+  .close-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+  .dial-box { background: rgba(255,255,255,0.05); border-left: 4px solid #facc15; padding: 12px; border-radius: 8px; margin-bottom: 12px; line-height: 1.5; }
+  .tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+  .tab-btn { padding: 7px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #e2e8f0; font-weight: 700; cursor: pointer; }
+  .tab-btn.active { background: #d97706; color: #fff; border-color: #fbbf24; }
+
+  #title-screen { position: fixed; inset: 0; background: radial-gradient(circle at 50% 35%, #1e293b, #090d14 75%); display: flex; flex-direction: column; align-items: center; justify-content: center; z-index: 50; text-align: center; padding: 24px; }
+  #title-screen h1 { font-size: clamp(38px, 8vw, 60px); letter-spacing: 5px; margin: 0; color: #facc15; }
+
+  .ending-screen { position: fixed; inset: 0; z-index: 60; display: none; flex-direction: column; align-items: center; justify-content: center; padding: 22px; text-align: center; overflow: auto; }
+  #bad-ending { background: #1c1917; }
+  .paper { width: min(640px, 94vw); background: #f5f0e1; color: #1c1917; border: 4px solid #1c1917; padding: 22px; font-family: Georgia, serif; }
+  .paper-masthead { font-size: clamp(28px, 6vw, 44px); font-weight: 900; letter-spacing: 2px; border-bottom: 3px double #1c1917; padding-bottom: 6px; text-transform: uppercase; }
+  .paper-grid { display: grid; grid-template-columns: 150px 1fr; gap: 14px; align-items: start; text-align: left; margin-top: 10px; }
+  .mugshot { width: 150px; height: 150px; border: 2px solid #1c1917; background: #52525b; display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: sans-serif; font-weight: 700; overflow: hidden; }
+  .mug-canvas { width: 132px; height: 118px; border: 1px solid #1c1917; background: #71717a; }
+  #true-ending { background: linear-gradient(180deg, #090d16, #1e1b4b); }
+  #ideal-ending { background: linear-gradient(180deg, #0f172a, #14532d); }
+  #hero-ending { background: linear-gradient(180deg, #172554, #0f172a); }
+
+  @media (max-width: 680px) {
+    #bottom-left { display: none; }
+    #top-left { width: 196px; padding: 8px 10px; }
+    #top-right { min-width: 154px; padding: 8px 10px; }
+    .slot { width: 40px; height: 40px; }
+    #bag-btn { height: 40px; padding: 0 7px; font-size: 10px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="title-screen">
+  <h1>ENNISCORTHY</h1>
+  <p style="max-width:640px;color:#cbd5e1;line-height:1.6;">
+    First-person 3D town survival. Walk the streets, enter <strong>Home</strong>, <strong>Mr. Cost</strong>, and <strong>Crunch Cafe</strong>, talk to NPCs, open your <strong>Bag</strong> (<code>I</code>), buy &amp; fence loot with the alleyway vendor, and confront <strong>Yup Bro</strong> in the sketchy alley.<br>
+    Click the viewport to lock mouse look, use <strong>Touch UI</strong>, or connect an <strong>Xbox Controller</strong>.
+  </p>
+  <div class="row" style="margin-top:16px;">
+    <button class="btn" id="start-btn" style="padding:12px 26px;font-size:15px;">Enter First-Person</button>
+    <button class="btn ghost" id="start-mobile-btn" style="padding:12px 20px;font-size:15px;">Mobile Controls</button>
+  </div>
+</div>
+
+<div id="bad-ending" class="ending-screen">
+  <div class="paper">
+    <div class="paper-masthead">Enniscorthy Times</div>
+    <div style="font-size:12px;border-bottom:1px solid #1c1917;padding:4px 0;">BAD ENDING • GAME OVER</div>
+    <h2 style="margin:10px 0;">DAVID KOWALSKI DEAD ON ENNISCORTHY STREETS</h2>
+    <div class="paper-grid">
+      <div class="mugshot">
+        <canvas class="mug-canvas" width="132" height="118"></canvas>
+        <div style="font-size:11px;margin-top:6px;color:#f5f0e1;">DAVID (20s)</div>
+      </div>
+      <div id="paper-body" style="font-size:14px;line-height:1.55;"></div>
+    </div>
+    <div style="margin-top:16px;text-align:right;"><button class="btn danger" onclick="location.reload()">Restart</button></div>
+  </div>
+</div>
+
+<div id="hero-ending" class="ending-screen">
+  <div class="paper">
+    <div class="paper-masthead">Enniscorthy Times</div>
+    <div style="font-size:12px;border-bottom:1px solid #1c1917;padding:4px 0;">HERO ENDING • SPECIAL EDITION</div>
+    <h2 style="margin:10px 0;">LOCAL MAN STOPS YUP BRO!</h2>
+    <div class="paper-grid">
+      <div class="mugshot">
+        <canvas class="mug-canvas" width="132" height="118"></canvas>
+        <div style="font-size:11px;margin-top:6px;color:#f5f0e1;">HERO • DAVID</div>
+      </div>
+      <div style="font-size:14px;line-height:1.6;">
+        Local hero David Kowalski has stopped a known local threat known as the local Yup Bro, a known bum and hooligan. Peace Park is safe once again and the bandits have fled the arena.
+      </div>
+    </div>
+    <div style="margin-top:16px;text-align:right;"><button class="btn" style="background:#16a34a" onclick="location.reload()">Play Again</button></div>
+  </div>
+</div>
+
+<div id="true-ending" class="ending-screen">
+  <h1 style="font-size:42px;color:#facc15;margin:0;">TRUE ENDING — ESCAPED</h1>
+  <p style="max-width:560px;line-height:1.6;">Evicted and masked, you built a stash in the alley tent, robbed marks, and bought the sketchy dealer's car to leave Enniscorthy behind.</p>
+  <button class="btn warn" style="margin-top:14px;padding:12px 24px;" onclick="location.reload()">Play Again</button>
+</div>
+
+<div id="ideal-ending" class="ending-screen">
+  <h1 style="font-size:42px;color:#86efac;margin:0;">IDEALISTIC ENDING — 80 &amp; SURROUNDED BY FAMILY</h1>
+  <p style="max-width:560px;line-height:1.6;">Three weeks survived. David paid every tax, worked his shifts, and lived a quiet, stable life in Enniscorthy.</p>
+  <button class="btn" style="background:#16a34a;margin-top:14px;padding:12px 24px;" onclick="location.reload()">Play Again</button>
+</div>
+
+<div id="hud">
+  <div id="top-left" class="panel">
+    <div id="zone-badge" class="low">Town Streets</div>
+    <div id="arc-badge">CITIZEN</div>
+    <div id="heat-badge">HEAT 0</div>
+    <div class="bar-row"><span class="bar-label">Health</span><div class="bar-track"><div id="bar-hp" class="bar-fill hp"></div></div><span id="val-hp">100</span></div>
+    <div class="bar-row"><span class="bar-label">Hunger</span><div class="bar-track"><div id="bar-hg" class="bar-fill hg"></div></div><span id="val-hg">100</span></div>
+    <div class="bar-row"><span class="bar-label">Thirst</span><div class="bar-track"><div id="bar-th" class="bar-fill th"></div></div><span id="val-th">100</span></div>
+    <div class="bar-row"><span class="bar-label">Sleep</span><div class="bar-track"><div id="bar-sl" class="bar-fill sl"></div></div><span id="val-sl">100</span></div>
+  </div>
+
+  <div id="compass" class="panel">N • ENNISCORTHY</div>
+  <div id="pad-badge" class="panel">XBOX CONNECTED</div>
+  <button class="btn ghost" id="toggle-mobile-btn">Touch UI</button>
+  <div id="mobile-top-controls">
+    <button class="m-circle-top" id="m-menu">Menu</button>
+    <button class="m-circle-top" id="m-mute">Mute</button>
+  </div>
+
+  <div id="boss-hud" class="panel">
+    <div class="boss-top">
+      <span id="boss-name">YUP BRO</span>
+      <span id="boss-phase">E-SCOOTER BOSS</span>
+    </div>
+    <div id="boss-track"><div id="boss-hp-fill"></div></div>
+  </div>
+
+  <div id="top-right" class="panel">
+    <div id="clock">08:00</div>
+    <div id="date-line">Week 1 / 3 • Mon, Day 1</div>
+    <div class="money-line">
+      Cash: <span id="hud-cash" class="cash">€120</span> • Stash: <span id="hud-safe" class="bank">€0</span><br>
+      <span id="hud-tax-wrap">Tax: <span id="hud-tax" class="tax">€1,450</span></span>
+    </div>
+  </div>
+
+  <div id="crosshair"></div>
+  <div id="speech-bubble"></div>
+  <div id="prompt"></div>
+  <div id="toasts"></div>
+
+  <div id="bottom-left" class="panel">
+    <kbd>WASD</kbd> Walk &nbsp; <kbd>E</kbd> Interact &nbsp; <kbd>I</kbd> Bag &nbsp; <kbd>B</kbd> Mask &nbsp; <kbd>M</kbd> Mute<br>
+    <kbd>J</kbd> Punch &nbsp; <kbd>K</kbd> Kick &nbsp; <kbd>L</kbd> Shove &nbsp; <kbd>F</kbd> Stab &nbsp; <kbd>1-6</kbd> Hotbar<br>
+    <strong>Xbox:</strong> L-Stick Move • R-Stick Look • X Punch • B Kick • RT/RB Stab • Y Shove • A Interact • LB/D-Pad Hotbar • View Bag • Menu Pause
+  </div>
+  <div id="inv-bar" class="panel"></div>
+</div>
+
+<div id="fp-hand">
+  <div class="hand-sleeve" id="fp-sleeve"></div>
+  <div class="hand-glove"></div>
+  <div class="hand-mask" id="fp-mask"></div>
+  <div class="hand-knife" id="fp-knife"></div>
+</div>
+
+<div id="mobile-controls">
+  <div id="joy-zone"><div id="joy-ring"></div><div id="joy-knob"></div></div>
+  <div id="action-pad">
+    <button class="m-btn" id="m-punch">Punch</button>
+    <button class="m-btn" id="m-kick">Kick</button>
+    <button class="m-btn warn" id="m-shove">Shove</button>
+    <button class="m-btn act" id="m-stab">Stab</button>
+    <button class="m-btn use" id="m-use">Use/E</button>
+    <button class="m-btn" id="m-mask">Mask</button>
+  </div>
+</div>
+
+<div id="modal-backdrop" class="modal-backdrop">
+  <div class="modal" id="modal-box"></div>
+</div>
+
+<audio id="boss-audio" src="iron_piston_grind.mp3" loop preload="auto"></audio>
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+
+/* =========================================================================
+   PROCEDURAL WEB AUDIO + BOSS AUDIO (INPUT-SAFE)
+   ========================================================================= */
+const bossAudio = document.getElementById('boss-audio');
+
+class SoundEngine {
+  constructor() {
+    this.ctx = null;
+    this.muted = false;
+    this.bossLoopTimer = null;
+    this.bossPlaying = false;
+  }
+  init() {
+    if (!this.ctx) this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+  }
+  setMuted(muted) {
+    this.muted = muted;
+    if (bossAudio) bossAudio.muted = muted;
+    const muteBtn = document.getElementById('m-mute');
+    if (muteBtn) muteBtn.textContent = muted ? 'Unmute' : 'Mute';
+    if (muted) {
+      this._stopSynthBossLoop();
+    } else if (this.bossPlaying) {
+      this._startSynthBossLoop();
+      this._tryPlayFileBoss();
+    }
+  }
+  tone(freq, dur, type = 'sine', vol = 0.08, slide = 0) {
+    if (this.muted || !this.ctx) return;
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    const now = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+    osc.type = type; osc.frequency.setValueAtTime(freq, now);
+    if (slide) osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq + slide), now + dur);
+    g.gain.setValueAtTime(vol, now); g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+    osc.connect(g); g.connect(this.ctx.destination); osc.start(now); osc.stop(now + dur);
+  }
+  step() { this.tone(110 + Math.random() * 35, 0.055, 'triangle', 0.05, -40); }
+  hit(heavy = false) { this.tone(heavy ? 140 : 210, heavy ? 0.16 : 0.1, 'sawtooth', 0.12, -90); }
+  stab() { this.tone(920, 0.12, 'square', 0.07, -580); }
+  cash() { this.tone(987, 0.08, 'sine', 0.09); setTimeout(() => this.tone(1318, 0.16, 'sine', 0.09), 75); }
+  door() { this.tone(180, 0.09, 'triangle', 0.07, -60); }
+  voice(pitch = 220) { this.tone(pitch + Math.random() * 60, 0.06, 'sine', 0.04, 20); }
+  vapePuff() { this.tone(360, 0.35, 'sawtooth', 0.05, -180); }
+
+  _tryPlayFileBoss() {
+    if (!bossAudio || this.muted) return;
+    bossAudio.volume = 0.72;
+    bossAudio.play().catch(() => {});
+  }
+  _startSynthBossLoop() {
+    this._stopSynthBossLoop();
+    const notes = [65.41, 73.42, 87.31, 98.0, 65.41, 110.0, 98.0, 87.31];
+    let idx = 0;
+    const tick = () => {
+      if (!this.bossPlaying || this.muted) return;
+      this.init();
+      const f = notes[idx % notes.length];
+      this.tone(f, 0.22, 'sawtooth', 0.055, f * 0.18);
+      this.tone(f * 2, 0.12, 'square', 0.025, 0);
+      idx++;
+    };
+    tick();
+    this.bossLoopTimer = setInterval(tick, 240);
+  }
+  _stopSynthBossLoop() {
+    if (this.bossLoopTimer) {
+      clearInterval(this.bossLoopTimer);
+      this.bossLoopTimer = null;
+    }
+  }
+  startBossTheme() {
+    this.bossPlaying = true;
+    this.init();
+    if (bossAudio) {
+      bossAudio.currentTime = 0;
+      this._tryPlayFileBoss();
+    }
+    this._startSynthBossLoop();
+  }
+  ensureBossThemePlaying() {
+    if (!this.bossPlaying || this.muted) return;
+    if (bossAudio && bossAudio.paused) this._tryPlayFileBoss();
+    if (!this.bossLoopTimer) this._startSynthBossLoop();
+  }
+  stopBossTheme() {
+    this.bossPlaying = false;
+    this._stopSynthBossLoop();
+    if (!bossAudio) return;
+    bossAudio.pause();
+    bossAudio.currentTime = 0;
+  }
+}
+const sfx = new SoundEngine();
+
+/* =========================================================================
+   PROCEDURAL TEXTURES + FACE PORTRAIT POOLS (FROM v13)
+   ========================================================================= */
+function makeCanvasTex(drawFn, repeatX = 1, repeatY = 1) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 256;
+  drawFn(c.getContext('2d'), 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+function drawPortraitFallback(ctx, s, opts) {
+  ctx.fillStyle = '#6b7280'; ctx.fillRect(0, 0, s, s);
+  ctx.fillStyle = opts.skin || '#dfb28c';
+  ctx.beginPath(); ctx.ellipse(s * 0.5, s * 0.5, s * 0.27, s * 0.34, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = opts.hair || '#3f2e21';
+  ctx.beginPath(); ctx.ellipse(s * 0.5, s * 0.24, s * 0.3, s * 0.16, 0, Math.PI, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#111827';
+  ctx.fillRect(s * 0.34, s * 0.45, s * 0.09, s * 0.05);
+  ctx.fillRect(s * 0.57, s * 0.45, s * 0.09, s * 0.05);
+  ctx.fillRect(s * 0.42, s * 0.66, s * 0.16, s * 0.035);
+}
+
+const MALE_CIV_FACES = [0,1,2,3].map(i => makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: ['#e6b89c','#dfb28c','#6b422a','#d8a67c'][i] })));
+const FEMALE_CIV_FACES = [0,1,2,3].map(i => makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: ['#e8b99f','#dfb28c','#6b422a','#ecc2a6'][i], hair: '#5a3e2b' })));
+const MALE_BANDIT_FACES = [0,1,2,3].map(i => makeCanvasTex(c => {
+  c.fillStyle = ['#3f3f46','#4b5320','#27272a','#5c4033'][i]; c.fillRect(0,0,256,256);
+  c.fillStyle = '#09090b'; c.fillRect(44,94,168,46);
+  c.fillStyle = '#d6a484'; c.fillRect(54,100,148,34);
+  c.fillStyle = '#f8fafc'; c.fillRect(74,111,26,11); c.fillRect(156,111,26,11);
+}));
+const FEMALE_BANDIT_FACES = [0,1,2,3].map(i => makeCanvasTex(c => {
+  c.fillStyle = ['#3f3f46','#4b5320','#27272a','#5c4033'][i]; c.fillRect(0,0,256,256);
+  c.fillStyle = '#09090b'; c.fillRect(44,94,168,46);
+  c.fillStyle = '#e5b89b'; c.fillRect(54,100,148,34);
+  c.fillStyle = '#f8fafc'; c.fillRect(74,111,26,11); c.fillRect(156,111,26,11);
+}));
+const YUP_FACE_TEXES = {
+  IDLE: makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: '#e2b08a', hair: '#d8b467' })),
+  ATTACKING: makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: '#e2b08a', hair: '#d8b467' })),
+  DAZED: makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: '#e2b08a', hair: '#d8b467' })),
+  DAMAGE: makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: '#e2b08a', hair: '#d8b467' }))
+};
+const DAVID_FACE_TEX = makeCanvasTex(c => drawPortraitFallback(c, 256, { skin: '#dfaa85', hair: '#4a3525' }));
+const allFaceMats = [];
+
+function replaceTexFromImage(texObj, img) {
+  const c = texObj.image, ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.drawImage(img, 0, 0, c.width, c.height);
+  texObj.needsUpdate = true;
+}
+function loadSingleImage(src, targetTex) {
+  const img = new Image();
+  img.onload = () => { replaceTexFromImage(targetTex, img); allFaceMats.forEach(m => { m.needsUpdate = true; }); };
+  img.src = src;
+}
+['maleciv1.jpg','maleciv2.jpg','maleciv3.jpg','maleciv4.jpg'].forEach((f, i) => loadSingleImage(`./${f}`, MALE_CIV_FACES[i]));
+['femaleciv1.jpg','femaleciv2.jpg','femaleciv3.jpg','femaleciv4.jpg'].forEach((f, i) => loadSingleImage(`./${f}`, FEMALE_CIV_FACES[i]));
+['malebandit1.jpg','malebandit2.jpg','malebandit3.jpg','malebandit4.jpg'].forEach((f, i) => loadSingleImage(`./${f}`, MALE_BANDIT_FACES[i]));
+['femalebandit1.jpg','femalebandit2.jpg','femalebandit3.jpg','femalebandit4.jpg'].forEach((f, i) => loadSingleImage(`./${f}`, FEMALE_BANDIT_FACES[i]));
+loadSingleImage('./yupbro-idle.jpg', YUP_FACE_TEXES.IDLE);
+loadSingleImage('./yupbro-attack.jpg', YUP_FACE_TEXES.ATTACKING);
+loadSingleImage('./yupbro-dazed.jpg', YUP_FACE_TEXES.DAZED);
+loadSingleImage('./yupbro-takedamage.jpg', YUP_FACE_TEXES.DAMAGE);
+loadSingleImage('./davidface.jpg', DAVID_FACE_TEX);
+
+const davidNewsImg = new Image();
+davidNewsImg.onload = () => document.querySelectorAll('.mug-canvas').forEach(cv => cv.getContext('2d').drawImage(davidNewsImg, 0, 0, cv.width, cv.height));
+davidNewsImg.src = './david.png';
+document.querySelectorAll('.mug-canvas').forEach(cv => drawPortraitFallback(cv.getContext('2d'), 132, { skin: '#dfaa85', hair: '#4a3525' }));
+
+const TEX = {
+  pavement: makeCanvasTex((ctx, s) => {
+    ctx.fillStyle = '#6b7280'; ctx.fillRect(0, 0, s, s);
+    const step = s / 4;
+    for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+      const tone = 115 + ((x * 17 + y * 29) % 28);
+      ctx.fillStyle = `rgb(${tone},${tone+3},${tone+9})`;
+      ctx.fillRect(x*step+3, y*step+3, step-6, step-6);
+      ctx.strokeStyle = '#374151'; ctx.lineWidth = 3; ctx.strokeRect(x*step+1.5, y*step+1.5, step-3, step-3);
+    }
+  }, 18, 18),
+  brick: makeCanvasTex((ctx, s) => {
+    ctx.fillStyle = '#d6d3d1'; ctx.fillRect(0, 0, s, s);
+    const rows = 8, cols = 4, bh = s/rows, bw = s/cols;
+    for (let r = 0; r < rows; r++) {
+      const off = (r % 2) * (bw * 0.5);
+      for (let c = -1; c <= cols; c++) {
+        const v = (r * 13 + c * 31) % 26;
+        ctx.fillStyle = `rgb(${156+v},${52+Math.floor(v/2)},${42+Math.floor(v/3)})`;
+        ctx.fillRect(c*bw+off+3, r*bh+3, bw-6, bh-6);
+      }
+    }
+  }, 3, 2),
+  grass: makeCanvasTex((ctx, s) => {
+    ctx.fillStyle = '#3f7d20'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 1800; i++) {
+      const x = (i * 73) % s, y = (i * 137) % s;
+      ctx.strokeStyle = i % 3 === 0 ? '#65a30d' : i % 3 === 1 ? '#2f6318' : '#84cc16';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + ((i%5)-2), y - 10); ctx.stroke();
+    }
+  }, 10, 10),
+  dirt: makeCanvasTex((ctx, s) => {
+    ctx.fillStyle = '#7c583a'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 650; i++) {
+      const x = (i * 97) % s, y = (i * 53) % s, r = 1 + (i % 5);
+      ctx.fillStyle = i % 2 ? '#5c3f28' : '#9a7250';
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+    }
+  }, 8, 8),
+  wood: makeCanvasTex((ctx, s) => {
+    ctx.fillStyle = '#8b5a2b'; ctx.fillRect(0, 0, s, s);
+    for (let i = 0; i < 8; i++) {
+      const x = i * (s/8);
+      ctx.fillStyle = i % 2 ? '#7c4d25' : '#9a6634';
+      ctx.fillRect(x, 0, s/8 - 2, s);
+      ctx.fillStyle = '#4a2e14'; ctx.fillRect(x + s/8 - 2, 0, 2, s);
+    }
+  }, 2, 2),
+  steel: makeCanvasTex((ctx, s) => {
+    const g = ctx.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, '#94a3b8'); g.addColorStop(0.5, '#e2e8f0'); g.addColorStop(1, '#64748b');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    for (let y = 0; y < s; y += 4) ctx.fillRect(0, y, s, 1);
+  }, 2, 2),
+  roof: makeCanvasTex((ctx, s) => {
+    ctx.fillStyle = '#9a3412'; ctx.fillRect(0, 0, s, s);
+    for (let r = 0; r < 6; r++) for (let c = 0; c < 6; c++) {
+      ctx.fillStyle = (r + c) % 2 ? '#c2410c' : '#7c2d12';
+      ctx.beginPath(); ctx.roundRect(c*(s/6)+2, r*(s/6)+2, s/6-4, s/6-4, 10); ctx.fill();
+    }
+  }, 3, 3),
+  window: makeCanvasTex((ctx, s) => {
+    const sky = ctx.createLinearGradient(0, 0, 0, s);
+    sky.addColorStop(0, '#38bdf8'); sky.addColorStop(0.65, '#bae6fd'); sky.addColorStop(1, '#166534');
+    ctx.fillStyle = sky; ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 18; ctx.strokeRect(9, 9, s-18, s-18);
+    ctx.beginPath(); ctx.moveTo(s/2, 0); ctx.lineTo(s/2, s); ctx.moveTo(0, s/2); ctx.lineTo(s, s/2); ctx.stroke();
+  }, 1, 1)
+};
+
+/* =========================================================================
+   HUMANOID RIG (MALE VS FEMALE PROPORTIONS + FACE PLANES)
+   ========================================================================= */
+function makeBox(w, h, d, color, emissive = 0x000000, map = null) {
+  const mat = new THREE.MeshStandardMaterial({
+    color, map, roughness: map ? 0.85 : 0.78, metalness: 0.08,
+    emissive, emissiveIntensity: emissive ? 0.35 : 0
+  });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+  m.castShadow = true; m.receiveShadow = true; return m;
+}
+
+function createHumanoid({
+  gender = 'm', jacketColor = 0x5c3a21, pantsColor = 0x29486b, skinColor = 0xe6b89c,
+  hairColor = 0x4a2e1b, hasBalaclava = false, faceIdx = 0, faceTex = null,
+  hasKnife = false, hasTophat = false, isYupBro = false
+}) {
+  const isF = gender === 'f';
+  const root = new THREE.Group();
+  const rig = {
+    root, pelvis: new THREE.Group(), torso: new THREE.Group(), neck: new THREE.Group(),
+    head: new THREE.Group(), leftArm: new THREE.Group(), rightArm: new THREE.Group(),
+    leftLeg: new THREE.Group(), rightLeg: new THREE.Group(), meshes: [], stars: null, faceMat: null
+  };
+  rig.pelvis.position.y = isF ? 0.88 : 0.92;
+  root.add(rig.pelvis);
+
+  const hipW = isF ? 0.54 : 0.52;
+  const pelvisMesh = makeBox(hipW, 0.14, isF ? 0.31 : 0.28, pantsColor);
+  pelvisMesh.position.y = 0.02;
+  rig.pelvis.add(pelvisMesh); rig.meshes.push(pelvisMesh);
+
+  for (const [side, grp] of [['l', rig.leftLeg], ['r', rig.rightLeg]]) {
+    grp.position.set(side === 'l' ? (isF ? -0.135 : -0.15) : (isF ? 0.135 : 0.15), 0, 0);
+    const thigh = makeBox(isF ? 0.19 : 0.23, 0.44, isF ? 0.23 : 0.25, pantsColor);
+    thigh.position.y = -0.22;
+    const shin = makeBox(isF ? 0.145 : 0.19, 0.44, isF ? 0.175 : 0.21, pantsColor);
+    shin.position.y = -0.66;
+    grp.add(thigh, shin); rig.pelvis.add(grp); rig.meshes.push(thigh, shin);
+  }
+
+  rig.torso.position.y = 0.07; rig.pelvis.add(rig.torso);
+  const waistW = isF ? 0.41 : 0.54;
+  const chestW = isF ? 0.50 : 0.64;
+  const depth = hasBalaclava || isYupBro ? 0.40 : (isF ? 0.29 : 0.34);
+
+  const waist = makeBox(waistW, 0.24, depth * 0.92, jacketColor);
+  waist.position.y = 0.12;
+  const chest = makeBox(chestW, 0.44, depth, jacketColor);
+  chest.position.y = 0.44;
+  rig.torso.add(waist, chest); rig.meshes.push(waist, chest);
+
+  if (isF && !isYupBro) {
+    const bust = makeBox(chestW * 0.86, 0.23, 0.14, jacketColor);
+    bust.position.set(0, 0.48, depth * 0.5 + 0.04);
+    rig.torso.add(bust); rig.meshes.push(bust);
+  }
+
+  rig.neck.position.set(0, 0.66, 0);
+  const neck = makeBox(isF ? 0.15 : 0.2, 0.13, isF ? 0.16 : 0.2, hasBalaclava ? 0x14161a : skinColor);
+  neck.position.y = 0.065; rig.neck.add(neck); rig.torso.add(rig.neck);
+
+  rig.head.position.set(0, 0.13, 0); rig.neck.add(rig.head);
+  const banditPool = isF ? FEMALE_BANDIT_FACES : MALE_BANDIT_FACES;
+  const headTex = hasBalaclava ? banditPool[Math.abs(faceIdx) % banditPool.length] : faceTex;
+  const head = makeBox(isF ? 0.39 : 0.42, 0.43, 0.41, hasBalaclava ? 0x14161a : skinColor);
+  head.position.y = 0.215; rig.head.add(head); rig.meshes.push(head);
+
+  const faceMat = new THREE.MeshBasicMaterial({ map: isYupBro ? YUP_FACE_TEXES.IDLE : headTex });
+  const facePlate = new THREE.Mesh(new THREE.PlaneGeometry(isF ? 0.37 : 0.40, 0.41), faceMat);
+  facePlate.position.set(0, 0.215, 0.21); rig.head.add(facePlate);
+  rig.faceMat = faceMat; allFaceMats.push(faceMat);
+
+  if (hasBalaclava) {
+    const hood = makeBox(isF ? 0.43 : 0.45, 0.22, 0.44, jacketColor);
+    hood.position.set(0, 0.36, -0.02);
+    rig.head.add(hood);
+    if (isF) {
+      const braid = makeBox(0.11, 0.36, 0.11, hairColor);
+      braid.position.set(0, 0.14, -0.24);
+      rig.head.add(braid);
+    }
+  } else if (isYupBro) {
+    const puffs = [
+      [0, 0.54, 0.04, 0.34], [-0.18, 0.48, 0.02, 0.26], [0.18, 0.48, 0.02, 0.26],
+      [-0.1, 0.62, 0.06, 0.24], [0.12, 0.60, 0.0, 0.24], [0, 0.47, 0.2, 0.22]
+    ];
+    for (const [px, py, pz, pr] of puffs) {
+      const puff = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(pr, 0),
+        new THREE.MeshStandardMaterial({ color: 0xfde047, roughness: 0.9 })
+      );
+      puff.position.set(px, py, pz); puff.castShadow = true; rig.head.add(puff);
+    }
+    const stars = new THREE.Group(); stars.position.set(0, 0.95, 0); stars.visible = false;
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const st = makeBox(0.12, 0.12, 0.12, 0xfef08a, 0xfacc15);
+      st.position.set(Math.cos(a) * 0.42, 0, Math.sin(a) * 0.42);
+      stars.add(st);
+    }
+    rig.head.add(stars); rig.stars = stars;
+  } else {
+    const hair = makeBox(isF ? 0.43 : 0.45, 0.15, 0.45, hairColor); hair.position.set(0, 0.43, -0.01); rig.head.add(hair);
+    if (isF) {
+      const backHair = makeBox(0.41, 0.42, 0.13, hairColor); backHair.position.set(0, 0.18, -0.21); rig.head.add(backHair);
+    }
+    if (hasTophat) {
+      const brim = makeBox(0.74, 0.05, 0.74, 0x111111); brim.position.y = 0.47;
+      const crown = makeBox(0.44, 0.38, 0.44, 0x18181b); crown.position.y = 0.67;
+      rig.head.add(brim, crown);
+    }
+  }
+
+  for (const [side, grp] of [['l', rig.leftArm], ['r', rig.rightArm]]) {
+    grp.position.set(side === 'l' ? -(chestW * 0.5 + (isF ? 0.095 : 0.12)) : (chestW * 0.5 + (isF ? 0.095 : 0.12)), 0.58, 0);
+    const upper = makeBox(isF ? 0.155 : 0.20, 0.28, isF ? 0.17 : 0.22, jacketColor); upper.position.y = -0.14;
+    const fore = makeBox(isF ? 0.125 : 0.17, 0.27, isF ? 0.14 : 0.19, skinColor); fore.position.y = -0.41;
+    grp.add(upper, fore); rig.torso.add(grp); rig.meshes.push(upper, fore);
+  }
+  if (hasKnife) {
+    const blade = makeBox(0.05, 0.34, 0.1, 0xe2e8f0); blade.position.set(0, -0.66, 0.14); blade.rotation.x = Math.PI * 0.45;
+    rig.rightArm.add(blade);
+  }
+  return rig;
+}
+
+/* =========================================================================
+   ITEMS, BAG & INVENTORY SYSTEM
+   ========================================================================= */
+const ITEMS = {
+  sandwich:  { name: 'Mr. Cost Roll',  cat: 'Food',   stack: 12, price: 6,  sell: 2,  hunger: 32, desc: 'Restores 32 Hunger.' },
+  water:     { name: 'Spring Water',    cat: 'Drink',  stack: 12, price: 3,  sell: 1,  thirst: 40, desc: 'Restores 40 Thirst.' },
+  coffee:    { name: 'Latte Cup',       cat: 'Drink',  stack: 12, price: 5,  sell: 2,  thirst: 25, sleep: 14, desc: 'Restores 25 Thirst & 14 Sleep.' },
+  vape:      { name: 'Disposable Vape', cat: 'Goods',  stack: 8,  price: 18, sell: 14, sleep: 8, desc: 'Quick 8 Sleep boost; fences well.' },
+  knife:     { name: 'Kitchen Knife',   cat: 'Weapon', stack: 1,  price: 35, sell: 28, dmg: 38, desc: 'Equip in hotbar for F stab attacks.' },
+  jacket:    { name: 'Puffer Jacket',   cat: 'Gear',   stack: 1,  price: 55, sell: 45, desc: 'Equip to reduce incoming damage by 25%.' },
+  balaclava: { name: 'Balaclava',       cat: 'Gear',   stack: 1,  price: 22, sell: 18, desc: 'Equip to hide identity during crimes.' }
+};
+const CAR_PRICE = 1800;
+const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+const HOTBAR_SIZE = 6;
+const BAG_SIZE = 18;
+const SAVE_KEY = 'enniscorthy_save_v1';
+
+const state = {
+  started: false, paused: false, ended: false, evicted: false,
+  balaclavaOn: false, jacketOn: false, heat: 0,
+  hp: 100, hunger: 100, thirst: 100, sleep: 100,
+  cash: 120, safeMoney: 0, day: 1, week: 1, weeklyTax: 1450, timeMinutes: 8 * 60,
+  hotbar: Array.from({ length: HOTBAR_SIZE }, () => null),
+  bag: Array.from({ length: BAG_SIZE }, () => null),
+  selectedSlot: 0,
+  bagOpen: false,
+  bagSelected: { container: 'hotbar', index: 0 },
+  modalFocusIdx: 0,
+  shiftOrdersDone: 0, currentOrder: null,
+  walkPhase: 0, stepAccum: 0, passOutCooldown: 0, attackCd: 0,
+  pos: new THREE.Vector3(-48, 1.65, -39), yaw: 0, pitch: 0.05
+};
+
+state.hotbar[0] = { id: 'sandwich', count: 1 };
+state.hotbar[1] = { id: 'water', count: 1 };
+state.hotbar[2] = { id: 'knife', count: 1 };
+state.bag[0] = { id: 'balaclava', count: 1 };
+
+function toast(msg) {
+  const el = document.createElement('div'); el.className = 'toast'; el.textContent = msg;
+  document.getElementById('toasts').appendChild(el); setTimeout(() => el.remove(), 3200);
+}
+function say(text, dur = 3.2) {
+  const el = document.getElementById('speech-bubble'); el.textContent = text; el.style.display = 'block';
+  clearTimeout(say._t); say._t = setTimeout(() => { el.style.display = 'none'; }, dur * 1000);
+}
+
+function getSlot(c, i) { const arr = c === 'bag' ? state.bag : state.hotbar; return arr?.[i] ?? null; }
+function setSlot(c, i, v) { const arr = c === 'bag' ? state.bag : state.hotbar; if (arr && i >= 0 && i < arr.length) arr[i] = v; }
+function allSlots() {
+  return [
+    ...state.hotbar.map((slot, index) => ({ container: 'hotbar', index, slot })),
+    ...state.bag.map((slot, index) => ({ container: 'bag', index, slot }))
+  ];
+}
+function addItem(id, count = 1) {
+  const meta = ITEMS[id]; if (!meta || count <= 0) return false;
+  let rem = count;
+  for (const e of allSlots()) {
+    if (rem <= 0) break;
+    if (e.slot && e.slot.id === id && e.slot.count < meta.stack) {
+      const take = Math.min(rem, meta.stack - e.slot.count); e.slot.count += take; rem -= take;
+    }
+  }
+  for (const e of allSlots()) {
+    if (rem <= 0) break;
+    if (!e.slot) { const take = Math.min(rem, meta.stack); setSlot(e.container, e.index, { id, count: take }); rem -= take; }
+  }
+  renderHotbar(); if (state.bagOpen) renderBagModal();
+  if (rem === count) { toast('Bag full!'); return false; }
+  if (rem > 0) toast(`Bag full — ${rem}x ${meta.name} left.`);
+  return true;
+}
+function consumeAt(c, i, count = 1) {
+  const s = getSlot(c, i); if (!s || s.count < count) return false;
+  s.count -= count; if (s.count <= 0) setSlot(c, i, null);
+  renderHotbar(); syncHandVisuals(); if (state.bagOpen) renderBagModal();
+  return true;
+}
+function useOrEquipSlot(c, i) {
+  const s = getSlot(c, i); if (!s) return;
+  const meta = ITEMS[s.id]; if (!meta) return;
+  if (s.id === 'balaclava') { state.balaclavaOn = !state.balaclavaOn; toast(state.balaclavaOn ? 'Balaclava equipped.' : 'Balaclava removed.'); }
+  else if (s.id === 'jacket') { state.jacketOn = !state.jacketOn; toast(state.jacketOn ? 'Puffer Jacket equipped.' : 'Puffer Jacket removed.'); }
+  else if (s.id === 'knife') { state.selectedSlot = c === 'hotbar' ? i : state.selectedSlot; toast('Kitchen Knife ready.'); }
+  else {
+    let used = false;
+    if (meta.hunger) { state.hunger = Math.min(100, state.hunger + meta.hunger); used = true; }
+    if (meta.thirst) { state.thirst = Math.min(100, state.thirst + meta.thirst); used = true; }
+    if (meta.sleep)  { state.sleep  = Math.min(100, state.sleep + meta.sleep); used = true; }
+    if (used) { sfx.voice(320); toast(`Used ${meta.name}.`); consumeAt(c, i, 1); return; }
+  }
+  renderHotbar(); syncHandVisuals(); if (state.bagOpen) renderBagModal();
+}
+function moveSlot(fc, fi, tc, ti) {
+  if (fc === tc && fi === ti) return;
+  const a = getSlot(fc, fi), b = getSlot(tc, ti); if (!a) return;
+  setSlot(tc, ti, a); setSlot(fc, fi, b);
+  state.bagSelected = { container: tc, index: ti };
+  renderHotbar(); syncHandVisuals(); if (state.bagOpen) renderBagModal();
+}
+function dropSlot(c, i) { const s = getSlot(c, i); if (!s) return; consumeAt(c, i, 1); toast('Dropped 1 item.'); }
+function hasKnifeEquipped() { return state.hotbar[state.selectedSlot]?.id === 'knife'; }
+function triggerHandAnim(cls) {
+  const h = document.getElementById('fp-hand');
+  h.classList.remove('anim-punch','anim-kick','anim-shove','anim-stab');
+  void h.offsetWidth; h.classList.add(cls); setTimeout(() => h.classList.remove(cls), 240);
+}
+function syncHandVisuals() {
+  document.getElementById('fp-mask').style.display = state.balaclavaOn ? 'block' : 'none';
+  document.getElementById('fp-knife').style.display = hasKnifeEquipped() ? 'block' : 'none';
+  document.getElementById('fp-sleeve').className = 'hand-sleeve' + (state.jacketOn ? ' puffer' : '');
+}
+
+/* =========================================================================
+   SCENE, TEXTURED TOWN, EXTRA BUILDINGS & PEACE PARK
+   ========================================================================= */
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x7dd3fc);
+scene.fog = new THREE.FogExp2(0x93c5fd, 0.0075);
+const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.1, 260);
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true;
+document.body.appendChild(renderer.domElement);
+
+const hemiLight = new THREE.HemisphereLight(0xffffff, 0x334155, 0.95); scene.add(hemiLight);
+const dirLight = new THREE.DirectionalLight(0xfffbeb, 1.3); dirLight.position.set(45, 65, 30); dirLight.castShadow = true; scene.add(dirLight);
+
+const ground = new THREE.Mesh(
+  new THREE.PlaneGeometry(260, 260),
+  new THREE.MeshStandardMaterial({ map: TEX.pavement, roughness: 0.95 })
+);
+ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x1e242d, roughness: 0.9 });
+for (const z of [-46, 0, 36]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(220, 14), roadMat); r.rotation.x = -Math.PI/2; r.position.set(0, 0.02, z); scene.add(r); }
+for (const x of [-46, 0, 48]) { const r = new THREE.Mesh(new THREE.PlaneGeometry(14, 220), roadMat); r.rotation.x = -Math.PI/2; r.position.set(x, 0.02, 0); scene.add(r); }
+const lineMat = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+for (let i = -95; i <= 95; i += 10) {
+  const d1 = new THREE.Mesh(new THREE.PlaneGeometry(4, 0.35), lineMat); d1.rotation.x = -Math.PI/2; d1.position.set(i, 0.04, 0); scene.add(d1);
+  const d2 = new THREE.Mesh(new THREE.PlaneGeometry(0.35, 4), lineMat); d2.rotation.x = -Math.PI/2; d2.position.set(0, 0.04, i); scene.add(d2);
+}
+
+const lampBulbs = [];
+for (const [lx, lz] of [[-38,-38],[38,-38],[-38,28],[38,28],[0,-10],[0,22],[44,44],[68,62],[24,62]]) {
+  const pole = makeBox(0.22, 4.8, 0.22, 0x334155, 0, TEX.steel); pole.position.set(lx, 2.4, lz);
+  const bulbMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, emissive: 0xf59e0b, emissiveIntensity: 0.1 });
+  const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.35, 0.55), bulbMat); bulb.position.set(lx, 4.9, lz);
+  scene.add(pole, bulb); lampBulbs.push(bulbMat);
+}
+
+const colliders = [];
+function addCollider(x, z, w, d) { colliders.push({ minX: x-w/2, maxX: x+w/2, minZ: z-d/2, maxZ: z+d/2 }); }
+
+function makeSign(text, bg, fg) {
+  const c = document.createElement('canvas'); c.width = 360; c.height = 78;
+  const ctx = c.getContext('2d'); ctx.fillStyle = bg; ctx.fillRect(0,0,360,78);
+  ctx.strokeStyle = fg; ctx.lineWidth = 4; ctx.strokeRect(2,2,356,74);
+  ctx.fillStyle = fg; ctx.font = 'bold 26px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(text, 180, 39);
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c) })); sp.scale.set(10, 2.2, 1); return sp;
+}
+
+function buildEnterableShop({ x, z, w, d, wallColor, trimColor, label, labelBg, labelFg, wallTex = TEX.brick }) {
+  const g = new THREE.Group(); g.position.set(x, 0, z);
+  const h = 5.4, t = 0.6, doorGap = 4.2;
+  const back = makeBox(w, h, t, wallColor, 0, wallTex); back.position.set(0, h/2, -d/2);
+  const left = makeBox(t, h, d, wallColor, 0, wallTex); left.position.set(-w/2, h/2, 0);
+  const right = makeBox(t, h, d, wallColor, 0, wallTex); right.position.set(w/2, h/2, 0);
+  const sideW = (w - doorGap) / 2;
+  const fl = makeBox(sideW, h, t, wallColor, 0, wallTex); fl.position.set(-doorGap/2 - sideW/2, h/2, d/2);
+  const fr = makeBox(sideW, h, t, wallColor, 0, wallTex); fr.position.set(doorGap/2 + sideW/2, h/2, d/2);
+  const lintel = makeBox(doorGap, 1.4, t, trimColor); lintel.position.set(0, h - 0.7, d/2);
+  const roof = makeBox(w + 1, 0.6, d + 1, 0xffffff, 0, TEX.roof); roof.position.set(0, h + 0.3, 0);
+  const winL = makeBox(2.2, 1.8, 0.14, 0xffffff, 0, TEX.window); winL.position.set(-w/2 - 0.04, 2.7, 0);
+  const winR = makeBox(2.2, 1.8, 0.14, 0xffffff, 0, TEX.window); winR.position.set(w/2 + 0.04, 2.7, 0);
+  const sign = makeSign(label, labelBg, labelFg); sign.position.set(0, h + 2.2, 0);
+  g.add(back, left, right, fl, fr, lintel, roof, winL, winR, sign); scene.add(g);
+
+  addCollider(x, z - d/2, w, t);
+  addCollider(x - w/2, z, t, d);
+  addCollider(x + w/2, z, t, d);
+  addCollider(x - doorGap/2 - sideW/2, z + d/2, sideW, t);
+  addCollider(x + doorGap/2 + sideW/2, z + d/2, sideW, t);
+}
+
+buildEnterableShop({ x: -48, z: -48, w: 12, d: 10, wallColor: 0xe5e7eb, trimColor: 0x991b1b, label: 'HOME (SAFE)', labelBg: '#052e16', labelFg: '#4ade80' });
+const bed = makeBox(2.2, 0.65, 3.0, 0x3b82f6, 0, TEX.wood); bed.position.set(-51.5, 0.35, -49.5); scene.add(bed);
+buildEnterableShop({ x: 48, z: -46, w: 18, d: 14, wallColor: 0xfacc15, trimColor: 0xdc2626, label: 'MR. COST', labelBg: '#dc2626', labelFg: '#fef08a' });
+const counter = makeBox(6.5, 1.1, 1.2, 0x7c2d12, 0, TEX.wood); counter.position.set(48, 0.55, -47); scene.add(counter);
+const mascot = createHumanoid({ jacketColor: 0xdc2626, pantsColor: 0xfacc15, hasTophat: true, faceTex: MALE_CIV_FACES[0] }); mascot.root.position.set(41, 0, -37.5); scene.add(mascot.root);
+buildEnterableShop({ x: -46, z: 36, w: 16, d: 12, wallColor: 0x92400e, trimColor: 0xf59e0b, label: 'CRUNCH CAFE', labelBg: '#451a03', labelFg: '#fbbf24' });
+
+const extraShops = [
+  [-22, -68, 13, 10, 0x60a5fa, 0x1e3a8a, 'BAKERY', '#1e3a8a', '#bfdbfe'],
+  [18, -68, 14, 10, 0xfbbf24, 0x78350f, 'PHARMACY', '#451a03', '#fef08a'],
+  [-76, -24, 12, 12, 0x34d399, 0x064e3b, 'HARDWARE', '#064e3b', '#a7f3d0'],
+  [-76, 48, 13, 12, 0xc084fc, 0x3b0764, 'BARBERS', '#3b0764', '#f3e8ff'],
+  [82, -24, 13, 12, 0xf87171, 0x7f1d1d, 'PUB', '#7f1d1d', '#fecaca'],
+  [82, 14, 12, 12, 0x94a3b8, 0x1e293b, 'POST OFFICE', '#0f172a', '#e2e8f0']
+];
+for (const [x, z, w, d, wc, tc, lbl, bg, fg] of extraShops) {
+  buildEnterableShop({ x, z, w, d, wallColor: wc, trimColor: tc, label: lbl, labelBg: bg, labelFg: fg });
+}
+
+const blocks = [
+  [-22,-22,12,10,0xd6d3d1,TEX.brick], [22,-22,12,10,0xd6d3d1,TEX.brick],
+  [-22,18,12,10,0x94a3b8,TEX.steel], [22,18,12,10,0x94a3b8,TEX.steel],
+  [0,-22,12,10,0xd6d3d1,TEX.brick], [0,56,14,10,0x8b5a2b,TEX.wood],
+  [-76,0,10,16,0xd6d3d1,TEX.brick], [76,0,10,16,0x94a3b8,TEX.steel]
+];
+for (const [bx, bz, bw, bd, col, tex] of blocks) {
+  const h = 7 + (Math.abs(bx+bz)%6);
+  const m = makeBox(bw, h, bd, col, 0, tex); m.position.set(bx, h/2, bz);
+  const roof = makeBox(bw+0.8, 0.5, bd+0.8, 0xffffff, 0, TEX.roof); roof.position.set(bx, h+0.25, bz);
+  scene.add(m, roof); addCollider(bx, bz, bw, bd);
+}
+
+const PARK_CENTER = new THREE.Vector3(56, 0, 56);
+const PARK_RADIUS = 34;
+const parkGrass = new THREE.Mesh(new THREE.CircleGeometry(PARK_RADIUS, 48), new THREE.MeshStandardMaterial({ map: TEX.grass, roughness: 0.92 }));
+parkGrass.rotation.x = -Math.PI/2; parkGrass.position.set(PARK_CENTER.x, 0.04, PARK_CENTER.z); scene.add(parkGrass);
+const parkDirtRing = new THREE.Mesh(new THREE.RingGeometry(10, 15, 36), new THREE.MeshStandardMaterial({ map: TEX.dirt, roughness: 0.98 }));
+parkDirtRing.rotation.x = -Math.PI/2; parkDirtRing.position.set(PARK_CENTER.x, 0.05, PARK_CENTER.z); scene.add(parkDirtRing);
+for (let i = 0; i < 16; i++) {
+  const a = (i / 16) * Math.PI * 2;
+  const tx = PARK_CENTER.x + Math.cos(a) * (PARK_RADIUS - 1.5);
+  const tz = PARK_CENTER.z + Math.sin(a) * (PARK_RADIUS - 1.5);
+  const trunk = makeBox(0.9, 3.2, 0.9, 0x7c4d25, 0, TEX.wood); trunk.position.set(tx, 1.6, tz);
+  const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(2.6, 0), new THREE.MeshStandardMaterial({ map: TEX.grass }));
+  crown.position.set(tx, 4.8, tz); crown.castShadow = true;
+  scene.add(trunk, crown);
+}
+const parkSign = makeSign('PEACE PARK ARENA', '#0f172a', '#86efac'); parkSign.position.set(PARK_CENTER.x, 7.2, PARK_CENTER.z); scene.add(parkSign);
+
+const tentGroup = new THREE.Group(); tentGroup.position.set(22, 0, 24);
+const tent = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.5, 4), new THREE.MeshStandardMaterial({ color: 0x3f6212 }));
+tent.position.y = 1.25; tent.rotation.y = Math.PI/4;
+tentGroup.add(tent, makeSign('ALLEY TENT STASH', '#1c1917', '#fca5a5')); tentGroup.visible = false; scene.add(tentGroup);
+
+const carMesh = makeBox(4.8, 1.5, 2.3, 0xb91c1c, 0, TEX.steel); carMesh.position.set(5.5, 0.85, 74); scene.add(carMesh);
+const carSign = makeSign('SKETCHY CAR (€1,800)', '#18181b', '#f87171'); carSign.position.set(2.5, 3.4, 74); scene.add(carSign);
+
+const playerRig = createHumanoid({
+  gender: 'm', jacketColor: 0x6b3e26, pantsColor: 0x1e293b, skinColor: 0xdfaa85,
+  hairColor: 0x4a3525, faceTex: DAVID_FACE_TEX
+});
+playerRig.root.visible = false;
+scene.add(playerRig.root);
+
+/* =========================================================================
+   NPCS, BANDITS, NIGHT STREET SPAWNS & YUP BRO BOSS FIGHT
+   ========================================================================= */
+const DIALOGUES = {
+  citizen: [
+    'Keep your head down past eight, David.',
+    'Crunch Cafe burnt my toast again this morning.',
+    'Heard Yup Bro is hanging out in the sketchy alley.'
+  ],
+  vendor: ['Quiet cash for puffers, blades, vapes, and masks.', 'Don’t bring heat back to the alley.'],
+  enemy: ['Empty your pockets!', 'Wrong lane after dark, mate! Hand over the cash!']
+};
+
+const npcs = [];
+let nextNpcId = 1;
+function spawnNPC(role, x, z, opts = {}, isNightSpawn = false) {
+  const rig = createHumanoid(opts);
+  rig.root.position.set(x, 0, z); scene.add(rig.root);
+  const npc = {
+    id: nextNpcId++, role, rig, hp: role === 'enemy' ? 75 : 55, alive: true, looted: false, robbed: false,
+    hostile: role === 'enemy', cash: role === 'enemy' ? Math.floor(10 + Math.random()*216) : 25 + Math.floor(Math.random()*65),
+    loot: ['vape','knife','jacket','balaclava'].filter(() => Math.random() < 0.55),
+    home: new THREE.Vector3(x, 0, z), patrolTarget: new THREE.Vector3(x + (Math.random()-0.5)*10, 0, z + (Math.random()-0.5)*10),
+    attackCd: 1.2, hitFlash: 0, walkPhase: Math.random()*6, cheering: false, isNightSpawn,
+    lines: DIALOGUES[role] || DIALOGUES.citizen
+  };
+  npcs.push(npc);
+  return npc;
+}
+
+spawnNPC('vendor', 32, 33, { gender: 'm', jacketColor: 0x334155, pantsColor: 0x111827, hasBalaclava: true, faceIdx: 0 });
+const vendorSign = makeSign('ALLEY VENDOR', '#1e1b4b', '#c4b5fd'); vendorSign.position.set(32, 3.2, 33); scene.add(vendorSign);
+
+for (let i = 0; i < 10; i++) {
+  const angle = (i / 10) * Math.PI * 2, isF = i % 2 === 1;
+  spawnNPC('citizen', Math.cos(angle) * 34, Math.sin(angle) * 28, {
+    gender: isF ? 'f' : 'm',
+    faceTex: isF ? FEMALE_CIV_FACES[i % 4] : MALE_CIV_FACES[i % 4],
+    jacketColor: [0x60a5fa, 0xf59e0b, 0x34d399, 0xa78bfa][i % 4],
+    pantsColor: 0x334155
+  });
+}
+
+const JACKETS = [0x1e3a8a, 0x7f1d1d, 0x065f46, 0x4c1d95, 0x374151];
+for (let i = 0; i < 8; i++) {
+  const a = (i / 8) * Math.PI * 2, isF = i % 2 === 1;
+  spawnNPC('enemy', PARK_CENTER.x + Math.cos(a) * 14, PARK_CENTER.z + Math.sin(a) * 14, {
+    gender: isF ? 'f' : 'm',
+    jacketColor: JACKETS[i % JACKETS.length],
+    pantsColor: 0x18181b,
+    hairColor: isF ? 0x5a3e2b : 0x27272a,
+    hasBalaclava: true,
+    faceIdx: Math.floor(i / 2) % 4,
+    hasKnife: true
+  });
+}
+
+const STREET_BANDIT_SPOTS = [
+  [-46, -12], [0, -46], [48, -10], [-14, 36], [28, 0], [-64, 36]
+];
+let nightBanditsSpawned = false;
+function syncNightBandits(isNight) {
+  if (isNight && !nightBanditsSpawned) {
+    nightBanditsSpawned = true;
+    STREET_BANDIT_SPOTS.forEach(([bx, bz], i) => {
+      const isF = i % 2 === 1;
+      spawnNPC('enemy', bx, bz, {
+        gender: isF ? 'f' : 'm',
+        jacketColor: JACKETS[i % JACKETS.length],
+        pantsColor: 0x18181b,
+        hairColor: isF ? 0x5a3e2b : 0x27272a,
+        hasBalaclava: true,
+        faceIdx: i % 4,
+        hasKnife: true
+      }, true);
+    });
+    toast('After 20:00 — Bandits are prowling the streets!');
+  } else if (!isNight && nightBanditsSpawned) {
+    nightBanditsSpawned = false;
+    for (let i = npcs.length - 1; i >= 0; i--) {
+      if (npcs[i].isNightSpawn) {
+        scene.remove(npcs[i].rig.root);
+        npcs.splice(i, 1);
+      }
+    }
+  }
+}
+
+const ALLEY_POS = new THREE.Vector3(14, 0, -22);
+const alleySign = makeSign('SKETCHY ALLEY', '#270918', '#f472b6'); alleySign.position.set(ALLEY_POS.x, 4.2, ALLEY_POS.z); scene.add(alleySign);
+
+const bossRig = createHumanoid({ jacketColor: 0x09090b, pantsColor: 0x1e293b, skinColor: 0xf1c27d, hasKnife: true, isYupBro: true });
+const scooterGroup = new THREE.Group();
+const deck = makeBox(0.32, 0.12, 1.25, 0x111827, 0, TEX.steel); deck.position.set(0, 0.22, 0);
+const stem = makeBox(0.08, 1.05, 0.08, 0x334155); stem.position.set(0, 0.72, 0.56);
+const bar = makeBox(0.68, 0.07, 0.07, 0xf472b6, 0xec4899); bar.position.set(0, 1.24, 0.56);
+const wheelMat = new THREE.MeshStandardMaterial({ color: 0x09090b, roughness: 0.9 });
+const wFront = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 14), wheelMat); wFront.rotation.z = Math.PI/2; wFront.position.set(0, 0.22, 0.56);
+const wBack = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.12, 14), wheelMat); wBack.rotation.z = Math.PI/2; wBack.position.set(0, 0.22, -0.54);
+scooterGroup.add(deck, stem, bar, wFront, wBack);
+bossRig.root.add(scooterGroup);
+bossRig.root.position.copy(ALLEY_POS);
+scene.add(bossRig.root);
+
+const smokeClouds = [];
+function spawnPinkSmoke(origin, dir) {
+  for (let i = 0; i < 6; i++) {
+    const m = new THREE.Mesh(
+      new THREE.SphereGeometry(0.85 + Math.random() * 0.65, 10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xdb2777, emissiveIntensity: 0.6, transparent: true, opacity: 0.68 })
+    );
+    m.position.copy(origin).add(new THREE.Vector3((Math.random()-0.5)*1.4, 0.4 + Math.random()*1.1, (Math.random()-0.5)*1.4));
+    scene.add(m);
+    smokeClouds.push({
+      mesh: m,
+      vel: dir.clone().multiplyScalar(4.5 + Math.random() * 3.5).add(new THREE.Vector3((Math.random()-0.5)*2, 0.4, (Math.random()-0.5)*2)),
+      life: 6.5, dmgCd: 0
+    });
+  }
+}
+
+const boss = {
+  active: false, defeated: false, introShown: false,
+  hp: 360, maxHp: 360, state: 'IDLE', timer: 0, spinHits: 0, hitFlash: 0, hasDrifted: false,
+  vel: new THREE.Vector3(), pos: ALLEY_POS.clone()
+};
+
+function initiateBossIntro() {
+  if (boss.active || boss.defeated || boss.introShown) return;
+  boss.introShown = true; state.paused = true; document.exitPointerLock?.(); sfx.voice(190);
+  modalBox.innerHTML = `
+    <div class="close-row"><h2>YUP BRO — SKETCHY ALLEY</h2></div>
+    <div class="dial-box">"Got a vape?"</div>
+    <div class="row">
+      <button class="btn danger" onclick="respondYupBro('Eat shit you broccoli haired muff.')">"Eat shit you broccoli haired muff."</button>
+      <button class="btn warn" onclick="respondYupBro('Nah, sorry mate.')">"Nah, sorry mate."</button>
+    </div>
+  `;
+  backdrop.style.display = 'flex';
+  state.modalFocusIdx = 0;
+  syncModalFocus();
+}
+window.respondYupBro = (line) => {
+  closeModal(); say(`David: "${line}"`, 2.6); toast('Yup Bro: "Bet. Meet me in Peace Park!"');
+  boss.active = true; boss.hp = boss.maxHp; boss.state = 'SLAM_WINDUP'; boss.timer = 1.6;
+  document.getElementById('boss-hud').style.display = 'block'; sfx.startBossTheme();
+  state.pos.set(PARK_CENTER.x, 1.65, PARK_CENTER.z + 16); state.yaw = 0;
+  boss.pos.set(PARK_CENTER.x, 0, PARK_CENTER.z - 12); bossRig.root.position.copy(boss.pos);
+  let idx = 0;
+  for (const n of npcs) {
+    if (n.role === 'enemy' && n.alive) {
+      const a = (idx++ / 7) * Math.PI * 2;
+      n.rig.root.position.set(PARK_CENTER.x + Math.cos(a) * (PARK_RADIUS - 3.5), 0, PARK_CENTER.z + Math.sin(a) * (PARK_RADIUS - 3.5));
+      n.rig.root.lookAt(PARK_CENTER.x, 0, PARK_CENTER.z);
+      n.cheering = true; n.hostile = false;
+    }
+  }
+};
+
+/* =========================================================================
+   STATIONS, BAG MODAL, VENDOR MENU (BUY & SELL), SAVE/LOAD
+   ========================================================================= */
+const stations = [
+  { label: 'Home Safe / Tax / Sleep', x: -48, z: -48, r: 4.5, fn: openHomeModal },
+  { label: 'Mr. Cost Shop', x: 48, z: -46, r: 5.2, fn: () => openShopModal('Mr. Cost', ['sandwich','water','coffee']) },
+  { label: 'Crunch Cafe Screen', x: -46, z: 36, r: 5.0, fn: openCafeModal },
+  { label: 'Alley Tent Stash', x: 22, z: 24, r: 4.2, fn: openTentModal, crimOnly: true },
+  { label: `Buy Escape Car (€${CAR_PRICE})`, x: 2.5, z: 74, r: 5.2, fn: buyEscapeCar, crimOnly: true }
+];
+
+const backdrop = document.getElementById('modal-backdrop'), modalBox = document.getElementById('modal-box');
+let vendorTab = 'buy';
+
+function getFocusableModalControls() {
+  return Array.from(modalBox.querySelectorAll('button, .bag-slot'));
+}
+function syncModalFocus() {
+  const els = getFocusableModalControls();
+  els.forEach(el => el.classList.remove('pad-focus'));
+  if (!els.length) return;
+  state.modalFocusIdx = ((state.modalFocusIdx % els.length) + els.length) % els.length;
+  const active = els[state.modalFocusIdx];
+  active.classList.add('pad-focus');
+  active.scrollIntoView({ block: 'nearest' });
+}
+function stepModalFocus(delta) {
+  const els = getFocusableModalControls();
+  if (!els.length) return;
+  state.modalFocusIdx = (state.modalFocusIdx + delta + els.length) % els.length;
+  syncModalFocus();
+}
+function activateFocusedModalControl() {
+  const els = getFocusableModalControls();
+  if (!els.length) return;
+  state.modalFocusIdx = ((state.modalFocusIdx % els.length) + els.length) % els.length;
+  els[state.modalFocusIdx].click();
+}
+
+function openModal(html, isBag = false) {
+  state.paused = true; state.bagOpen = isBag; document.exitPointerLock?.();
+  modalBox.innerHTML = html; backdrop.style.display = 'flex';
+  state.modalFocusIdx = 0;
+  syncModalFocus();
+}
+function closeModal() { backdrop.style.display = 'none'; state.paused = false; state.bagOpen = false; }
+window.closeModal = closeModal;
+window.openBagModal = () => renderBagModal();
+
+function openGameMenu() {
+  openModal(`<div class="close-row"><h2>Enniscorthy Menu</h2><button class="btn ghost" onclick="closeModal()">Resume</button></div><div class="row"><button class="btn" onclick="openBagModal()">Bag (I)</button><button class="btn warn" onclick="saveGame()">Save</button><button class="btn ghost" onclick="loadGame()">Load</button><button class="btn danger" onclick="location.reload()">Restart</button></div>`);
+}
+
+function renderBagModal() {
+  const sel = state.bagSelected, currentSlot = getSlot(sel.container, sel.index), meta = currentSlot ? ITEMS[currentSlot.id] : null;
+  const hotbarHtml = state.hotbar.map((slot, i) => `<div class="bag-slot ${sel.container==='hotbar'&&sel.index===i?'selected':''}" onclick="selectBagSlot('hotbar',${i})"><span style="font-size:10px;color:#94a3b8;">HB ${i+1}</span>${slot?`<span class="qty">x${slot.count}</span><strong>${ITEMS[slot.id].name}</strong>`:'<span style="color:#475569;font-size:11px;">Empty</span>'}</div>`).join('');
+  const bagHtml = state.bag.map((slot, i) => `<div class="bag-slot ${sel.container==='bag'&&sel.index===i?'selected':''}" onclick="selectBagSlot('bag',${i})"><span style="font-size:10px;color:#94a3b8;">BAG ${i+1}</span>${slot?`<span class="qty">x${slot.count}</span><strong>${ITEMS[slot.id].name}</strong>`:'<span style="color:#475569;font-size:11px;">Empty</span>'}</div>`).join('');
+  const targetC = sel.container === 'bag' ? 'hotbar' : 'bag';
+  const targetI = sel.container === 'bag' ? state.selectedSlot : Math.max(0, state.bag.findIndex(x => x === null));
+  openModal(`
+    <div class="close-row"><h2>David's Bag</h2><div class="row"><button class="btn ghost" onclick="saveGame()">Save</button><button class="btn ghost" onclick="loadGame()">Load</button><button class="btn ghost" onclick="closeModal()">Close (I)</button></div></div>
+    <div class="bag-grid" style="grid-template-columns:repeat(6,minmax(90px,1fr));">${hotbarHtml}</div>
+    <div class="bag-grid">${bagHtml}</div>
+    <div class="bag-inspector">${currentSlot && meta ? `<div><strong>${meta.name}</strong> (x${currentSlot.count})<br><span style="font-size:12px;color:#cbd5e1;">${meta.desc}</span></div><div class="row"><button class="btn" onclick="bagUseSelected()">Use / Equip</button><button class="btn ghost" onclick="bagSwapSelected('${targetC}',${targetI})">${sel.container==='bag'?'To Hotbar':'To Bag'}</button><button class="btn danger" onclick="bagDropSelected()">Drop 1</button></div>` : '<div style="color:#94a3b8;font-size:12px;">Select a slot.</div>'}</div>
+  `, true);
+}
+window.selectBagSlot = (c, i) => { state.bagSelected = { container: c, index: i }; renderBagModal(); };
+window.bagUseSelected = () => useOrEquipSlot(state.bagSelected.container, state.bagSelected.index);
+window.bagSwapSelected = (tc, ti) => moveSlot(state.bagSelected.container, state.bagSelected.index, tc, ti);
+window.bagDropSelected = () => dropSlot(state.bagSelected.container, state.bagSelected.index);
+
+function openVendorModal(tab = vendorTab) {
+  vendorTab = tab;
+  const buyHtml = `<div class="grid-2">${Object.keys(ITEMS).map(id => `<div class="card"><strong>${ITEMS[id].name} (€${ITEMS[id].price})</strong><span style="font-size:11px;color:#94a3b8;">${ITEMS[id].desc}</span><button class="btn" onclick="buyVendorItem('${id}')">Buy</button></div>`).join('')}</div>`;
+  const sellable = allSlots().filter(e => e.slot && ITEMS[e.slot.id]?.sell > 0);
+  const sellHtml = sellable.length ? `<div class="grid-2">${sellable.map(e => `<div class="card"><strong>${ITEMS[e.slot.id].name} (x${e.slot.count})</strong><button class="btn warn" onclick="sellSlot('${e.container}',${e.index})">Sell 1 for €${ITEMS[e.slot.id].sell}</button></div>`).join('')}</div>` : '<p>No loot to sell.</p>';
+  openModal(`<div class="close-row"><h2>Alleyway Vendor — €${state.cash}</h2><button class="btn ghost" onclick="closeModal()">Close</button></div><div class="tabs"><button class="tab-btn ${vendorTab==='buy'?'active':''}" onclick="openVendorModal('buy')">Buy</button><button class="tab-btn ${vendorTab==='sell'?'active':''}" onclick="openVendorModal('sell')">Sell</button></div>${vendorTab==='buy'?buyHtml:sellHtml}`);
+}
+window.openVendorModal = openVendorModal;
+window.buyVendorItem = id => { if (state.cash < ITEMS[id].price) return toast('No cash'); if (addItem(id,1)) { state.cash -= ITEMS[id].price; sfx.cash(); openVendorModal('buy'); } };
+window.sellSlot = (c,i) => { const s = getSlot(c,i); if (s && consumeAt(c,i,1)) { state.cash += ITEMS[s.id].sell; sfx.cash(); openVendorModal('sell'); } };
+
+function openDialogueModal(npc) {
+  sfx.voice(npc.role === 'vendor' ? 160 : 240);
+  const line = npc.lines[Math.floor(Math.random() * npc.lines.length)];
+  const robBtn = (!npc.robbed && (state.evicted || npc.role === 'enemy')) ? `<button class="btn danger" onclick="robNPC(${npc.id})">Rob (€${npc.cash})</button>` : '';
+  const fenceBtn = npc.role === 'vendor' ? `<button class="btn warn" onclick="closeModal();openVendorModal('buy')">Vendor Menu</button>` : '';
+  openModal(`<div class="close-row"><h2>${npc.role.toUpperCase()}</h2><button class="btn ghost" onclick="closeModal()">Close</button></div><div class="dial-box">"${line}"</div><div class="row">${fenceBtn}${robBtn}<button class="btn ghost" onclick="closeModal()">Walk Away</button></div>`);
+}
+window.robNPC = id => {
+  const n = npcs.find(x => x.id === id); if (!n || n.robbed) return;
+  n.robbed = true; state.cash += n.cash; sfx.cash();
+  state.heat = Math.min(100, state.heat + (state.balaclavaOn ? 12 : 28));
+  toast(`Robbed €${n.cash}!`);
+  if (n.role === 'citizen') { n.hostile = true; say('Hey! Thief! Fight back!'); }
+  closeModal();
+};
+
+function openHomeModal() { if (state.evicted) return toast('Evicted! Use your Alley Tent Stash.'); openModal(`<div class="close-row"><h2>Home (Safe)</h2><button class="btn ghost" onclick="closeModal()">Close</button></div><div class="row"><button class="btn" onclick="depositAll()">Stash Cash (€${state.cash})</button><button class="btn warn" onclick="payTax()">Pay Tax (€${state.weeklyTax})</button><button class="btn" style="background:#16a34a" onclick="sleepNextDay()">Sleep</button></div>`); }
+function openTentModal() { openModal(`<div class="close-row"><h2>Alley Tent Stash</h2><button class="btn ghost" onclick="closeModal()">Close</button></div><div class="row"><button class="btn warn" onclick="depositAll()">Stash (€${state.cash})</button><button class="btn ghost" onclick="withdrawAll()">Withdraw (€${state.safeMoney})</button></div>`); }
+function buyEscapeCar() { if (state.cash + state.safeMoney < CAR_PRICE) return toast(`Need €${CAR_PRICE}.`); state.ended = true; document.getElementById('true-ending').style.display = 'flex'; }
+function openShopModal(title, ids) { openModal(`<div class="close-row"><h2>${title}</h2><button class="btn ghost" onclick="closeModal()">Close</button></div><div class="grid-2">${ids.map(id=>`<div class="card"><strong>${ITEMS[id].name} (€${ITEMS[id].price})</strong><button class="btn" onclick="buyVendorItem('${id}')">Buy</button></div>`).join('')}</div>`); }
+function openCafeModal() { if (!state.currentOrder) state.currentOrder = { label: 'Latte + Roll', pay: 40 }; openModal(`<div class="close-row"><h2>Crunch Cafe</h2><button class="btn ghost" onclick="closeModal()">Close</button></div><div class="order-ticket">${state.currentOrder.label} — €${state.currentOrder.pay}</div><button class="btn" onclick="state.cash+=state.currentOrder.pay;state.currentOrder=null;sfx.cash();openCafeModal()">Serve Order</button>`); }
+window.depositAll = () => { state.safeMoney += state.cash; state.cash = 0; sfx.cash(); toast('Cash stashed.'); state.evicted ? openTentModal() : openHomeModal(); };
+window.withdrawAll = () => { state.cash += state.safeMoney; state.safeMoney = 0; sfx.cash(); toast('Cash withdrawn.'); openTentModal(); };
+window.payTax = () => { const tot = state.cash + state.safeMoney; if (tot < state.weeklyTax) return toast('Not enough funds.'); let r = state.weeklyTax; const c = Math.min(r, state.cash); state.cash -= c; r -= c; state.safeMoney -= r; state.weeklyTax = 0; sfx.cash(); toast('Weekly tax paid!'); openHomeModal(); };
+window.sleepNextDay = () => { advanceDay(true); closeModal(); };
+
+window.saveGame = () => {
+  localStorage.setItem(SAVE_KEY, JSON.stringify({
+    evicted: state.evicted, balaclavaOn: state.balaclavaOn, jacketOn: state.jacketOn, heat: state.heat,
+    hp: state.hp, hunger: state.hunger, thirst: state.thirst, sleep: state.sleep, cash: state.cash,
+    safeMoney: state.safeMoney, day: state.day, week: state.week, weeklyTax: state.weeklyTax,
+    timeMinutes: state.timeMinutes, hotbar: state.hotbar, bag: state.bag, selectedSlot: state.selectedSlot,
+    pos: [state.pos.x, state.pos.y, state.pos.z], yaw: state.yaw, pitch: state.pitch
+  }));
+  toast('Game saved.');
+};
+window.loadGame = () => {
+  const raw = localStorage.getItem(SAVE_KEY); if (!raw) return toast('No save found.');
+  const p = JSON.parse(raw);
+  Object.assign(state, p, { pos: new THREE.Vector3(...(p.pos || [-48,1.65,-39])) });
+  tentGroup.visible = state.evicted; renderHotbar(); syncHandVisuals(); toast('Save loaded.');
+};
+
+function advanceDay(slept) {
+  if (slept) state.sleep = Math.min(100, state.sleep + 75);
+  state.day++;
+  if (state.day > 7) {
+    if (!state.evicted && state.weeklyTax > 0) { state.evicted = true; state.balaclavaOn = true; tentGroup.visible = true; syncHandVisuals(); toast('EVICTED! Criminal Arc active.'); }
+    else { state.day = 1; state.week++; if (state.week > 3 && !state.evicted) { state.ended = true; document.getElementById('ideal-ending').style.display = 'flex'; return; } if (!state.evicted) state.weeklyTax = Math.round((1000+Math.random()*1500)/50)*50; }
+  }
+  state.timeMinutes = 8 * 60;
+}
+
+function damagePlayer(amount, knockDir = null) {
+  if (state.ended) return;
+  const dmg = state.jacketOn ? Math.max(2, Math.round(amount * 0.75)) : amount;
+  state.hp = Math.max(0, state.hp - dmg); sfx.hit(true);
+  vibrateGamepad(0.55, 0.25, 140);
+  if (knockDir) state.pos.addScaledVector(knockDir, 4.5);
+  if (state.hp <= 0) { state.ended = true; sfx.stopBossTheme(); document.getElementById('paper-body').textContent = 'David Kowalski was found fatally injured in Enniscorthy after dark.'; document.getElementById('bad-ending').style.display = 'flex'; }
+}
+
+function playerAttack(type, dmg, range) {
+  if (state.attackCd > 0) return; state.attackCd = type === 'stab' ? 0.42 : 0.32;
+  triggerHandAnim('anim-' + type); type === 'stab' ? sfx.stab() : sfx.hit(type !== 'punch');
+  vibrateGamepad(type === 'stab' ? 0.45 : 0.25, type === 'kick' || type === 'shove' ? 0.45 : 0.15, 90);
+  const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+  if (boss.active && !boss.defeated) {
+    const toB = new THREE.Vector3().subVectors(boss.pos, state.pos); toB.y = 0;
+    if (toB.length() <= range + 1.4 && fwd.dot(toB.normalize()) > 0.25) {
+      const bonus = boss.state === 'DAZED' ? 1.75 : 1.0;
+      boss.hp = Math.max(0, boss.hp - dmg * bonus); boss.hitFlash = 0.22;
+      toast(boss.state === 'DAZED' ? `CRIT on DAZED Yup Bro! -${Math.round(dmg*bonus)}` : `Hit Yup Bro! -${Math.round(dmg)}`);
+      if (boss.hp <= 0) { boss.defeated = true; boss.active = false; state.ended = true; sfx.stopBossTheme(); document.getElementById('boss-hud').style.display = 'none'; document.getElementById('hero-ending').style.display = 'flex'; return; }
+    }
+  }
+  for (const n of npcs) {
+    if (!n.alive || n.role === 'vendor' || n.cheering) continue;
+    const toN = new THREE.Vector3().subVectors(n.rig.root.position, state.pos); toN.y = 0;
+    if (toN.length() <= range && fwd.dot(toN.normalize()) > 0.35) {
+      n.hp -= dmg; n.hitFlash = 0.16;
+      if (type === 'shove') n.rig.root.position.add(toN.clone().normalize().multiplyScalar(2.4));
+      if (n.role === 'citizen' && !n.hostile) { n.hostile = true; state.heat = Math.min(100, state.heat + (state.balaclavaOn ? 10 : 22)); say('Oi! You’re getting a hiding!'); }
+      if (n.hp <= 0) { n.alive = false; n.rig.root.rotation.x = -Math.PI * 0.48; n.rig.root.position.y = 0.22; toast('Down! Press E to loot.'); }
+    }
+  }
+}
+
+function tryInteract() {
+  sfx.door();
+  for (const n of npcs) if (!n.alive && !n.looted && n.rig.root.position.distanceTo(state.pos) < 3.8) { n.looted = true; state.cash += n.cash; n.loot.forEach(id=>addItem(id,1)); sfx.cash(); toast(`Looted €${n.cash}`); return; }
+  for (const n of npcs) if (n.alive && !n.cheering && n.rig.root.position.distanceTo(state.pos) < 3.6) { openDialogueModal(n); return; }
+  for (const s of stations) if ((!s.crimOnly || state.evicted) && Math.hypot(state.pos.x-s.x, state.pos.z-s.z) <= s.r) { s.fn(); return; }
+}
+
+function toggleBalaclava() {
+  if (!allSlots().some(x => x.slot?.id === 'balaclava')) return toast('No balaclava.');
+  state.balaclavaOn = !state.balaclavaOn;
+  syncHandVisuals();
+}
+
+function toggleMute() { sfx.init(); sfx.setMuted(!sfx.muted); toast(sfx.muted ? 'Muted' : 'Audio ON'); }
+
+/* =========================================================================
+   XBOX GAMEPAD SUPPORT (STANDARD MAPPING + DEADZONE + R-STICK LOOK)
+   ========================================================================= */
+const padBadge = document.getElementById('pad-badge');
+let padConnected = false;
+let padPrevButtons = [];
+let padNavCooldown = 0;
+
+function applyDeadzone(val, dz = 0.16) {
+  if (Math.abs(val) < dz) return 0;
+  const sign = Math.sign(val);
+  return sign * ((Math.abs(val) - dz) / (1 - dz));
+}
+
+function vibrateGamepad(weak = 0.25, strong = 0.25, duration = 100) {
+  const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+  for (const gp of pads) {
+    if (!gp || !gp.vibrationActuator) continue;
+    gp.vibrationActuator.playEffect('dual-rumble', {
+      startDelay: 0,
+      duration,
+      weakMagnitude: weak,
+      strongMagnitude: strong
+    }).catch(() => {});
+    break;
+  }
+}
+
+window.addEventListener('gamepadconnected', (e) => {
+  padConnected = true;
+  padBadge.style.display = 'block';
+  padBadge.textContent = `XBOX CONNECTED • ${e.gamepad.id.slice(0, 26)}`;
+  toast('Xbox controller connected.');
+});
+window.addEventListener('gamepaddisconnected', () => {
+  const anyLeft = Array.from(navigator.getGamepads ? navigator.getGamepads() : []).some(Boolean);
+  padConnected = anyLeft;
+  padBadge.style.display = anyLeft ? 'block' : 'none';
+  if (!anyLeft) toast('Controller disconnected.');
+});
+
+function pollGamepad(dt) {
+  if (!navigator.getGamepads) return { mx: 0, mz: 0, moving: false };
+  const pads = navigator.getGamepads();
+  const gp = Array.from(pads).find(Boolean);
+  if (!gp) {
+    padPrevButtons = [];
+    return { mx: 0, mz: 0, moving: false };
+  }
+  if (!padConnected) {
+    padConnected = true;
+    padBadge.style.display = 'block';
+    padBadge.textContent = 'XBOX CONNECTED';
+  }
+
+  const pressed = (idx) => Boolean(gp.buttons[idx]?.pressed);
+  const justPressed = (idx) => pressed(idx) && !padPrevButtons[idx];
+  const triggerVal = (idx) => gp.buttons[idx]?.value ?? 0;
+
+  // Standard Xbox mapping:
+  // 0: A, 1: B, 2: X, 3: Y, 4: LB, 5: RB, 6: LT, 7: RT, 8: View, 9: Menu, 12-15: D-Pad
+  const lx = applyDeadzone(gp.axes[0] ?? 0, 0.16);
+  const ly = applyDeadzone(gp.axes[1] ?? 0, 0.16);
+  const rx = applyDeadzone(gp.axes[2] ?? 0, 0.18);
+  const ry = applyDeadzone(gp.axes[3] ?? 0, 0.18);
+
+  if (justPressed(0) || justPressed(1) || justPressed(2) || justPressed(3) || justPressed(8) || justPressed(9)) {
+    sfx.init();
+  }
+
+  // Title screen quick start with A or Menu
+  if (!state.started) {
+    if (justPressed(0) || justPressed(9)) {
+      document.getElementById('start-btn').click();
+    }
+    padPrevButtons = gp.buttons.map(b => Boolean(b?.pressed));
+    return { mx: 0, mz: 0, moving: false };
+  }
+
+  // Ending screens restart with A or Menu
+  if (state.ended) {
+    if (justPressed(0) || justPressed(9)) location.reload();
+    padPrevButtons = gp.buttons.map(b => Boolean(b?.pressed));
+    return { mx: 0, mz: 0, moving: false };
+  }
+
+  // Modal / Bag / Dialogue navigation
+  if (state.paused) {
+    padNavCooldown = Math.max(0, padNavCooldown - dt);
+    if (justPressed(1) || justPressed(9)) {
+      if (!boss.introShown) closeModal();
+    } else if (justPressed(0)) {
+      activateFocusedModalControl();
+    } else if (justPressed(8) && state.bagOpen) {
+      closeModal();
+    } else if (padNavCooldown <= 0) {
+      const dLeft = pressed(14) || lx < -0.5;
+      const dRight = pressed(15) || lx > 0.5;
+      const dUp = pressed(12) || ly < -0.5;
+      const dDown = pressed(13) || ly > 0.5;
+      if (dLeft || dUp) { stepModalFocus(-1); padNavCooldown = 0.18; }
+      else if (dRight || dDown) { stepModalFocus(1); padNavCooldown = 0.18; }
+    }
+    padPrevButtons = gp.buttons.map(b => Boolean(b?.pressed));
+    return { mx: 0, mz: 0, moving: false };
+  }
+
+  // Active gameplay camera look via Right Stick
+  if (rx !== 0 || ry !== 0) {
+    state.yaw -= rx * 2.55 * dt;
+    state.pitch = THREE.MathUtils.clamp(state.pitch - ry * 1.95 * dt, -1.1, 1.1);
+  }
+
+  // Hotbar cycling with LB / RB
+  if (justPressed(4)) {
+    state.selectedSlot = (state.selectedSlot + HOTBAR_SIZE - 1) % HOTBAR_SIZE;
+    renderHotbar(); syncHandVisuals();
+  }
+  if (justPressed(5)) {
+    state.selectedSlot = (state.selectedSlot + 1) % HOTBAR_SIZE;
+    renderHotbar(); syncHandVisuals();
+  }
+
+  // D-Pad hotbar quick-select (Up/Down/Left/Right)
+  if (justPressed(12)) { state.selectedSlot = 0; renderHotbar(); syncHandVisuals(); }
+  if (justPressed(14)) { state.selectedSlot = 1; renderHotbar(); syncHandVisuals(); }
+  if (justPressed(15)) { state.selectedSlot = 2; renderHotbar(); syncHandVisuals(); }
+  if (justPressed(13)) { useOrEquipSlot('hotbar', state.selectedSlot); }
+
+  // Actions
+  if (justPressed(0)) tryInteract();                  // A: Interact / Loot / Talk
+  if (justPressed(2)) playerAttack('punch', 18, 2.7); // X: Punch
+  if (justPressed(1)) playerAttack('kick', 26, 3.1);  // B: Kick
+  if (justPressed(3)) playerAttack('shove', 10, 3.3); // Y: Shove
+  if (justPressed(7) || triggerVal(7) > 0.65) {     // RT: Stab (or punch if no knife)
+    if (hasKnifeEquipped()) playerAttack('stab', 48, 2.9);
+    else toast('Equip knife in hotbar first');
+  }
+  if (justPressed(8)) openBagModal();                 // View: Bag
+  if (justPressed(9)) openGameMenu();                 // Menu: Pause Menu
+
+  // LT: Toggle Balaclava (debounced via prevButtons)
+  if (triggerVal(6) > 0.65 && (padPrevButtons[6] ?? 0) <= 0.65) {
+    toggleBalaclava();
+  }
+
+  padPrevButtons = gp.buttons.map((b, idx) => idx === 6 ? triggerVal(idx) : Boolean(b?.pressed));
+
+  const mx = lx;
+  const mz = ly;
+  return { mx, mz, moving: Math.hypot(mx, mz) > 0.14 };
+}
+
+/* =========================================================================
+   INPUT, HOTBAR & MAIN LOOP
+   ========================================================================= */
+const keys = {}; let joyVec = { x: 0, y: 0 };
+renderer.domElement.addEventListener('click', () => { sfx.init(); if (state.started && !state.paused && !state.ended) renderer.domElement.requestPointerLock?.(); });
+document.addEventListener('mousemove', e => { if (document.pointerLockElement === renderer.domElement && !state.paused) { state.yaw -= e.movementX * 0.0028; state.pitch = THREE.MathUtils.clamp(state.pitch - e.movementY * 0.0024, -1.1, 1.1); } });
+document.addEventListener('wheel', e => { if (!state.started || state.paused || state.ended) return; state.selectedSlot = (state.selectedSlot + (e.deltaY > 0 ? 1 : HOTBAR_SIZE - 1)) % HOTBAR_SIZE; renderHotbar(); syncHandVisuals(); }, { passive: true });
+document.addEventListener('keydown', e => {
+  const k = e.key.toLowerCase(); keys[k] = true; sfx.init();
+  if (k === 'escape' && state.paused && !boss.introShown) { closeModal(); return; }
+  if (k === 'i' || k === 'tab') { if (!state.started || state.ended) return; e.preventDefault(); state.bagOpen ? closeModal() : openBagModal(); return; }
+  if (k >= '1' && k <= '6') { state.selectedSlot = Number(k)-1; renderHotbar(); syncHandVisuals(); }
+  if (state.paused || !state.started || state.ended) return;
+  if (k === 'e') tryInteract();
+  if (k === 'b') toggleBalaclava();
+  if (k === 'm') toggleMute();
+  if (k === 'j') playerAttack('punch', 18, 2.7);
+  if (k === 'k') playerAttack('kick', 26, 3.1);
+  if (k === 'l') playerAttack('shove', 10, 3.3);
+  if (k === 'f') hasKnifeEquipped() ? playerAttack('stab', 48, 2.9) : toast('Equip knife in hotbar first');
+});
+document.addEventListener('keyup', e => { keys[e.key.toLowerCase()] = false; });
+
+const joyZone = document.getElementById('joy-zone'), joyKnob = document.getElementById('joy-knob'); let joyId = null;
+joyZone.addEventListener('touchstart', e => { e.stopPropagation(); sfx.init(); const t = e.changedTouches[0]; joyId = t.identifier; updJoy(t); }, { passive: false });
+joyZone.addEventListener('touchmove', e => { e.preventDefault(); e.stopPropagation(); for (const t of e.changedTouches) if (t.identifier === joyId) updJoy(t); }, { passive: false });
+const endJoy = e => { e?.stopPropagation?.(); joyId = null; joyVec = { x:0, y:0 }; joyKnob.style.transform = 'translate(0,0)'; };
+joyZone.addEventListener('touchend', endJoy); joyZone.addEventListener('touchcancel', endJoy);
+function updJoy(t) { const r = joyZone.getBoundingClientRect(); let dx = t.clientX-(r.left+r.width/2), dy = t.clientY-(r.top+r.height/2); const max = 44, d = Math.hypot(dx,dy); if(d>max){dx=dx/d*max;dy=dy/d*max;} joyKnob.style.transform=`translate(${dx}px,${dy}px)`; joyVec={x:dx/max,y:dy/max}; }
+
+let lookTouchId = null, lastLook = null;
+function isBlockedTouchTarget(target) {
+  return Boolean(target && target.closest('#joy-zone, #action-pad, #inv-bar, #mobile-top-controls, #toggle-mobile-btn, .modal-backdrop'));
+}
+document.addEventListener('touchstart', e => {
+  if (!state.started || state.paused || state.ended) return;
+  sfx.init();
+  for (const t of e.changedTouches) {
+    if (lookTouchId === null && !isBlockedTouchTarget(t.target)) {
+      lookTouchId = t.identifier; lastLook = { x: t.clientX, y: t.clientY }; break;
+    }
+  }
+}, { passive: true });
+document.addEventListener('touchmove', e => {
+  if (lookTouchId === null || !lastLook || !state.started || state.paused || state.ended) return;
+  for (const t of e.changedTouches) {
+    if (t.identifier === lookTouchId) {
+      state.yaw -= (t.clientX - lastLook.x) * 0.0085;
+      state.pitch = THREE.MathUtils.clamp(state.pitch - (t.clientY - lastLook.y) * 0.0068, -1.1, 1.1);
+      lastLook = { x: t.clientX, y: t.clientY }; break;
+    }
+  }
+}, { passive: true });
+const endLook = e => { for (const t of e.changedTouches) if (t.identifier === lookTouchId) { lookTouchId = null; lastLook = null; break; } };
+document.addEventListener('touchend', endLook); document.addEventListener('touchcancel', endLook);
+
+for (const id of ['action-pad', 'inv-bar', 'mobile-top-controls']) {
+  const el = document.getElementById(id);
+  el.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+  el.addEventListener('touchmove', e => e.stopPropagation(), { passive: true });
+}
+document.getElementById('m-punch').onclick = () => playerAttack('punch',18,2.7);
+document.getElementById('m-kick').onclick = () => playerAttack('kick',26,3.1);
+document.getElementById('m-shove').onclick = () => playerAttack('shove',10,3.3);
+document.getElementById('m-stab').onclick = () => hasKnifeEquipped() ? playerAttack('stab',48,2.9) : toast('Equip knife');
+document.getElementById('m-use').onclick = tryInteract;
+document.getElementById('m-mask').onclick = toggleBalaclava;
+document.getElementById('m-menu').onclick = openGameMenu;
+document.getElementById('m-mute').onclick = toggleMute;
+
+function setMobileUI(show) {
+  document.getElementById('mobile-controls').style.display = show ? 'block' : 'none';
+  document.getElementById('mobile-top-controls').style.display = show ? 'flex' : 'none';
+  document.getElementById('toggle-mobile-btn').style.display = show ? 'none' : 'block';
+  document.getElementById('compass').style.display = show ? 'none' : 'block';
+}
+document.getElementById('toggle-mobile-btn').onclick = () => setMobileUI(true);
+document.getElementById('prompt').onclick = tryInteract;
+
+function renderHotbar() {
+  const bar = document.getElementById('inv-bar'); bar.innerHTML = '';
+  state.hotbar.forEach((slot, idx) => {
+    const el = document.createElement('div'); el.className = 'slot' + (idx === state.selectedSlot ? ' active' : '');
+    if (slot) {
+      const it = ITEMS[slot.id];
+      const eq = (slot.id === 'balaclava' && state.balaclavaOn) || (slot.id === 'jacket' && state.jacketOn) ? '<span class="eq">EQ</span>' : '';
+      el.innerHTML = `<span class="count">${slot.count}</span><span>${it.name.split(' ')[0]}</span>${eq}`;
+      el.onclick = () => { if (state.selectedSlot === idx) useOrEquipSlot('hotbar', idx); else { state.selectedSlot = idx; renderHotbar(); syncHandVisuals(); } };
+    } else { el.textContent = idx + 1; el.onclick = () => { state.selectedSlot = idx; renderHotbar(); syncHandVisuals(); }; }
+    bar.appendChild(el);
+  });
+  const bagBtn = document.createElement('button'); bagBtn.id = 'bag-btn'; bagBtn.textContent = 'BAG [I]'; bagBtn.onclick = openBagModal; bar.appendChild(bagBtn);
+}
+renderHotbar(); syncHandVisuals();
+
+document.getElementById('start-btn').onclick = () => { sfx.init(); document.getElementById('title-screen').style.display='none'; state.started=true; renderer.domElement.requestPointerLock?.(); };
+document.getElementById('start-mobile-btn').onclick = () => { sfx.init(); document.getElementById('title-screen').style.display='none'; state.started=true; setMobileUI(true); };
+
+let lastT = performance.now();
+function animate(now) {
+  requestAnimationFrame(animate);
+  const dt = Math.min(0.05, (now-lastT)/1000); lastT = now;
+
+  if (boss.active && !boss.defeated) sfx.ensureBossThemePlaying();
+
+  const pad = pollGamepad(dt);
+
+  if (state.started && !state.paused && !state.ended) {
+    state.attackCd = Math.max(0, state.attackCd - dt);
+    state.heat = Math.max(0, state.heat - dt * 0.45);
+    state.timeMinutes += dt * 2.2;
+    if (state.timeMinutes >= 1440) { state.timeMinutes -= 1440; advanceDay(false); }
+    const night = (state.timeMinutes/60)%24 >= 20 || (state.timeMinutes/60)%24 < 6;
+    if (!boss.active) syncNightBandits(night);
+
+    scene.background.lerp(new THREE.Color(boss.active ? 0x2a1038 : night ? 0x090d1a : 0x7dd3fc), dt*2);
+    scene.fog.color.copy(scene.background);
+    hemiLight.intensity = THREE.MathUtils.lerp(hemiLight.intensity, night ? 0.3 : 0.95, dt*2);
+    for (const bulb of lampBulbs) bulb.emissiveIntensity = THREE.MathUtils.lerp(bulb.emissiveIntensity, night || boss.active ? 2.4 : 0.1, dt*3);
+
+    state.hunger = Math.max(0, state.hunger - dt * 0.38);
+    state.thirst = Math.max(0, state.thirst - dt * 0.52);
+    state.sleep  = Math.max(0, state.sleep  - dt * 0.30);
+    if (state.hunger <= 0 || state.thirst <= 0) {
+      state.hp = Math.max(0, state.hp - dt * 2.2);
+      if (state.hp <= 0) damagePlayer(1);
+    }
+    state.passOutCooldown = Math.max(0, state.passOutCooldown - dt);
+    if (state.sleep <= 0 && state.passOutCooldown <= 0) {
+      const stolen = state.cash; state.cash = 0; state.sleep = 45; state.passOutCooldown = 18;
+      toast(`Passed out! Pickpockets stole €${stolen}.`);
+    }
+
+    if (!boss.active && !boss.defeated && !boss.introShown && state.pos.distanceTo(ALLEY_POS) < 9.5) initiateBossIntro();
+
+    let mx = joyVec.x || pad.mx, mz = joyVec.y || pad.mz;
+    if (keys['w']) mz -= 1; if (keys['s']) mz += 1; if (keys['a']) mx -= 1; if (keys['d']) mx += 1;
+    const mag = Math.hypot(mx, mz);
+    if (mag > 1) { mx /= mag; mz /= mag; }
+    const moving = mag > 0.12;
+    if (moving) {
+      const fwd = new THREE.Vector3(-Math.sin(state.yaw), 0, -Math.cos(state.yaw));
+      const right = new THREE.Vector3(Math.cos(state.yaw), 0, -Math.sin(state.yaw));
+      const mv = new THREE.Vector3().addScaledVector(fwd, -mz).addScaledVector(right, mx).multiplyScalar(7.6*dt);
+      const blocked = v => {
+        if (boss.active) return v.distanceTo(new THREE.Vector3(PARK_CENTER.x, v.y, PARK_CENTER.z)) > PARK_RADIUS - 1.5;
+        return v.x < -98 || v.x > 98 || v.z < -98 || v.z > 98 || colliders.some(c => v.x > c.minX && v.x < c.maxX && v.z > c.minZ && v.z < c.maxZ);
+      };
+      const tryX = state.pos.clone().add(new THREE.Vector3(mv.x, 0, 0)); if (!blocked(tryX)) state.pos.x = tryX.x;
+      const tryZ = state.pos.clone().add(new THREE.Vector3(0, 0, mv.z)); if (!blocked(tryZ)) state.pos.z = tryZ.z;
+      state.walkPhase += dt*10; state.stepAccum += dt; if (state.stepAccum > 0.42) { state.stepAccum = 0; sfx.step(); }
+    }
+
+    camera.position.copy(state.pos);
+    camera.position.y += moving ? Math.sin(state.walkPhase)*0.07 : 0;
+    camera.quaternion.setFromEuler(new THREE.Euler(state.pitch, state.yaw, 0, 'YXZ'));
+
+    playerRig.root.position.set(state.pos.x, 0, state.pos.z);
+    playerRig.root.rotation.y = state.yaw + Math.PI;
+
+    if (boss.active && !boss.defeated) {
+      boss.timer -= dt;
+      if (boss.hitFlash > 0) {
+        boss.hitFlash = Math.max(0, boss.hitFlash - dt);
+        for (const m of bossRig.meshes) m.material.emissive.setHex(boss.hitFlash > 0 ? 0xff3b30 : 0x000000);
+      }
+      const faceKey = boss.hitFlash > 0 ? 'DAMAGE' : boss.state === 'DAZED' ? 'DAZED' : boss.state === 'SLAM_DASH' ? 'ATTACKING' : 'IDLE';
+      if (bossRig.faceMat.map !== YUP_FACE_TEXES[faceKey]) { bossRig.faceMat.map = YUP_FACE_TEXES[faceKey]; bossRig.faceMat.needsUpdate = true; }
+      bossRig.stars.visible = boss.state === 'DAZED';
+      if (bossRig.stars.visible) bossRig.stars.rotation.y += dt * 4;
+
+      const toP = new THREE.Vector3().subVectors(state.pos, boss.pos); toP.y = 0;
+      const distP = toP.length();
+      const dirP = distP > 0.01 ? toP.clone().normalize() : new THREE.Vector3(0, 0, 1);
+
+      document.getElementById('boss-phase').textContent = `STATE: ${boss.state.replace('_',' ')}`;
+      document.getElementById('boss-hp-fill').style.width = `${(boss.hp / boss.maxHp) * 100}%`;
+
+      if (boss.state === 'SLAM_WINDUP') {
+        scooterGroup.rotation.x = THREE.MathUtils.lerp(scooterGroup.rotation.x, -0.14, dt * 8);
+        scooterGroup.position.y = Math.sin(now * 0.04) * 0.04;
+        bossRig.rightArm.rotation.x = THREE.MathUtils.lerp(bossRig.rightArm.rotation.x, -1.85, dt * 9);
+        bossRig.leftArm.rotation.x = THREE.MathUtils.lerp(bossRig.leftArm.rotation.x, -0.8, dt * 8);
+        bossRig.root.rotation.y = Math.atan2(dirP.x, dirP.z);
+        if (boss.timer <= 0) { boss.state = 'SLAM_DASH'; boss.timer = 1.15; boss.vel.copy(dirP).multiplyScalar(22); boss.hasDrifted = false; }
+      } else if (boss.state === 'SLAM_DASH') {
+        boss.pos.addScaledVector(boss.vel, dt);
+        scooterGroup.rotation.x = -0.18; bossRig.torso.rotation.x = 0.28;
+        bossRig.rightArm.rotation.x = THREE.MathUtils.lerp(bossRig.rightArm.rotation.x, -1.25, dt * 14);
+        if (distP < 5.5 && !boss.hasDrifted) { boss.hasDrifted = true; bossRig.root.rotation.y += 0.72; bossRig.rightArm.rotation.x = -2.35; sfx.stab(); if (distP < 3.4) damagePlayer(22, dirP); }
+        if (boss.timer <= 0) { bossRig.torso.rotation.x = 0; bossRig.rightArm.rotation.x = 0; boss.state = 'VAPE_PUFF'; boss.timer = 1.3; sfx.vapePuff(); spawnPinkSmoke(boss.pos.clone().add(new THREE.Vector3(0, 1.3, 0)), dirP); }
+      } else if (boss.state === 'VAPE_PUFF') {
+        bossRig.root.rotation.y = Math.atan2(dirP.x, dirP.z);
+        bossRig.leftArm.rotation.x = THREE.MathUtils.lerp(bossRig.leftArm.rotation.x, -2.15, dt * 10);
+        bossRig.head.rotation.x = THREE.MathUtils.lerp(bossRig.head.rotation.x, -0.35, dt * 10);
+        if (boss.timer <= 0) { bossRig.leftArm.rotation.x = 0; bossRig.head.rotation.x = 0; boss.state = 'WHEELIE_SPIN'; boss.timer = 2.6; boss.spinHits = 0; scooterGroup.rotation.x = -0.34; }
+      } else if (boss.state === 'WHEELIE_SPIN') {
+        bossRig.root.rotation.y += dt * 11.5; boss.pos.addScaledVector(dirP, 6.2 * dt); scooterGroup.rotation.x = -0.36;
+        bossRig.rightArm.rotation.x = -1.6; bossRig.leftArm.rotation.x = -1.1;
+        if (distP < 3.0 && boss.spinHits < 2) { boss.spinHits++; damagePlayer(28, dirP); toast('WHEELIE SPIN HIT! Heavy knockback!'); }
+        if (boss.timer <= 0) { scooterGroup.rotation.x = 0; bossRig.rightArm.rotation.x = 0; bossRig.leftArm.rotation.x = 0; boss.state = 'DAZED'; boss.timer = 3.8; toast('Yup Bro is DAZED! Hit him now!'); }
+      } else if (boss.state === 'DAZED') {
+        bossRig.root.rotation.z = Math.sin(now * 0.012) * 0.14; bossRig.torso.rotation.x = 0.24; bossRig.leftArm.rotation.x = 0.45; bossRig.rightArm.rotation.x = 0.35;
+        if (boss.timer <= 0) { bossRig.root.rotation.z = 0; bossRig.torso.rotation.x = 0; boss.state = 'PUMP_UP'; boss.timer = 1.2; sfx.vapePuff(); spawnPinkSmoke(boss.pos.clone().add(new THREE.Vector3(0, 1.2, 0)), new THREE.Vector3(0, 0.3, 0)); toast('Yup Bro puffed his vape to pump up!'); }
+      } else if (boss.state === 'PUMP_UP') {
+        bossRig.leftArm.rotation.x = -1.75; bossRig.rightArm.rotation.x = -1.75; bossRig.pelvis.position.y = 0.92 + Math.abs(Math.sin(now * 0.02)) * 0.16;
+        if (boss.timer <= 0) { bossRig.leftArm.rotation.x = 0; bossRig.rightArm.rotation.x = 0; bossRig.pelvis.position.y = 0.92; boss.state = 'SLAM_WINDUP'; boss.timer = 1.2; }
+      }
+
+      const centerOffset = new THREE.Vector3(boss.pos.x - PARK_CENTER.x, 0, boss.pos.z - PARK_CENTER.z);
+      if (centerOffset.length() > PARK_RADIUS - 2.2) { centerOffset.normalize().multiplyScalar(PARK_RADIUS - 2.2); boss.pos.set(PARK_CENTER.x + centerOffset.x, 0, PARK_CENTER.z + centerOffset.z); }
+      bossRig.root.position.copy(boss.pos);
+    }
+
+    for (let i = smokeClouds.length - 1; i >= 0; i--) {
+      const c = smokeClouds[i]; c.life -= dt; c.dmgCd = Math.max(0, c.dmgCd - dt);
+      c.mesh.position.addScaledVector(c.vel, dt); c.vel.multiplyScalar(0.95); c.mesh.scale.addScalar(dt * 0.45);
+      c.mesh.material.opacity = Math.max(0, (c.life / 6.5) * 0.68);
+      if (c.mesh.position.distanceTo(state.pos) < 2.4 && c.dmgCd <= 0) { c.dmgCd = 0.65; damagePlayer(7); }
+      if (c.life <= 0) { scene.remove(c.mesh); smokeClouds.splice(i, 1); }
+    }
+
+    for (const n of npcs) {
+      if (n.hitFlash > 0) { n.hitFlash = Math.max(0, n.hitFlash - dt); for (const m of n.rig.meshes) m.material.emissive.setHex(n.hitFlash > 0 ? 0xff3b30 : 0x000000); n.rig.torso.rotation.x = -0.22; }
+      else n.rig.torso.rotation.x *= 0.8;
+      if (!n.alive || n.role === 'vendor') continue;
+      if (n.cheering) { n.walkPhase += dt * 11; n.rig.leftArm.rotation.x = -2.3 + Math.sin(n.walkPhase) * 0.45; n.rig.rightArm.rotation.x = -2.3 - Math.sin(n.walkPhase) * 0.45; n.rig.pelvis.position.y = 0.92 + Math.abs(Math.sin(n.walkPhase)) * 0.14; continue; }
+      const d = n.rig.root.position.distanceTo(state.pos);
+      const aggro = !boss.active && ((n.role === 'enemy' && (night || d < 10)) || (n.hostile && d < 16));
+      let npcMoving = false;
+      if (aggro) {
+        const dir = new THREE.Vector3().subVectors(state.pos, n.rig.root.position).setY(0).normalize();
+        n.rig.root.rotation.y = Math.atan2(dir.x, dir.z);
+        if (d > 2.0) { n.rig.root.position.addScaledVector(dir, 3.4*dt); npcMoving = true; }
+        else if ((n.attackCd -= dt) <= 0) { n.attackCd = 1.45; n.rig.rightArm.rotation.x = -1.4; damagePlayer(n.role === 'enemy' ? 14 : 9); if (n.role === 'enemy' && state.cash > 0) { const snatch = Math.min(state.cash, 15); state.cash -= snatch; toast(`Bandit robbed €${snatch}!`); } }
+      } else if (n.role === 'citizen') {
+        const toP = new THREE.Vector3().subVectors(n.patrolTarget, n.rig.root.position).setY(0);
+        if (toP.length() < 0.8) n.patrolTarget.set(n.home.x + (Math.random()-0.5)*12, 0, n.home.z + (Math.random()-0.5)*12);
+        else { toP.normalize(); n.rig.root.rotation.y = Math.atan2(toP.x, toP.z); n.rig.root.position.addScaledVector(toP, 1.35*dt); npcMoving = true; }
+      }
+      const sw = npcMoving ? Math.sin((n.walkPhase += dt*7)) * 0.55 : 0;
+      n.rig.leftLeg.rotation.x = sw; n.rig.rightLeg.rotation.x = -sw;
+      n.rig.leftArm.rotation.x = -sw*0.7; n.rig.rightArm.rotation.x = THREE.MathUtils.lerp(n.rig.rightArm.rotation.x, sw*0.7, dt * 8);
+    }
+
+    const setB = (id, v) => { document.getElementById('bar-'+id).style.width = Math.max(0,Math.min(100,v))+'%'; document.getElementById('val-'+id).textContent = Math.round(v); };
+    setB('hp',state.hp); setB('hg',state.hunger); setB('th',state.thirst); setB('sl',state.sleep);
+    const mins = Math.floor(state.timeMinutes)%1440;
+    document.getElementById('clock').textContent = `${String(Math.floor(mins/60)).padStart(2,'0')}:${String(mins%60).padStart(2,'0')}`;
+    document.getElementById('date-line').textContent = `Week ${state.week} / 3 • ${DAYS[(state.day-1)%7]}, Day ${state.day}`;
+    document.getElementById('hud-cash').textContent = `€${state.cash}`;
+    document.getElementById('hud-safe').textContent = `€${state.safeMoney}`;
+    document.getElementById('hud-tax').textContent = state.evicted ? `Car: €${CAR_PRICE}` : `€${state.weeklyTax}`;
+    const arc = document.getElementById('arc-badge'); arc.textContent = state.evicted ? 'CRIMINAL ARC' : 'CITIZEN'; arc.className = state.evicted ? 'criminal' : '';
+    const heatEl = document.getElementById('heat-badge'); heatEl.textContent = `HEAT ${Math.round(state.heat)}`; heatEl.className = state.heat >= 45 ? 'hot' : '';
+    const deg = ((state.yaw * 180 / Math.PI) % 360 + 360) % 360;
+    const dirLbl = deg < 45 || deg >= 315 ? 'N' : deg < 135 ? 'W' : deg < 225 ? 'S' : 'E';
+    document.getElementById('compass').textContent = `${dirLbl} • ENNISCORTHY`;
+
+    const zone = document.getElementById('zone-badge');
+    if (boss.active) { zone.textContent = 'Peace Park Arena'; zone.className = 'high'; }
+    else if (state.pos.distanceTo(ALLEY_POS) < 12) { zone.textContent = 'Sketchy Alley'; zone.className = 'med'; }
+    else { zone.textContent = 'Town Streets'; zone.className = 'low'; }
+
+    let pText = '';
+    for (const n of npcs) if (!n.alive && !n.looted && n.rig.root.position.distanceTo(state.pos) < 3.8) { pText = `[E/A] Loot (€${n.cash})`; break; }
+    if (!pText) for (const n of npcs) if (n.alive && !n.cheering && n.rig.root.position.distanceTo(state.pos) < 3.6) { pText = `[E/A] Talk / ${n.role === 'vendor' ? 'Vendor' : 'Interact'}`; break; }
+    if (!pText) for (const s of stations) if ((!s.crimOnly || state.evicted) && Math.hypot(state.pos.x-s.x, state.pos.z-s.z) <= s.r) { pText = `[E/A] ${s.label}`; break; }
+    const pEl = document.getElementById('prompt'); pEl.style.display = pText ? 'block' : 'none'; pEl.textContent = pText;
+  }
+  renderer.render(scene, camera);
+}
+requestAnimationFrame(animate);
+addEventListener('resize', () => { camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+</script>
+</body>
+</html>
